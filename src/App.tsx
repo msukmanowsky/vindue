@@ -338,8 +338,9 @@ function App() {
   // Chips for shortcuts that resolve to THIS display go on their anchor cell;
   // the rest are summarized in the footer (they still fire — the window flies
   // to its saved display).
-  const { byCell, others } = useMemo(() => {
+  const { byCell, others, regions } = useMemo(() => {
     const byCell = new Map<string, { code: string; color: string }[]>();
+    const regions: { code: string; color: string; sel: Selection }[] = [];
     const others: { code: string; color: string; label: string }[] = [];
     const codes = Object.keys(config?.shortcuts.keys ?? {});
     const cur =
@@ -351,6 +352,7 @@ function App() {
       if (monitors.length === 0 || index === cur) {
         const k = `${def.selection.startRow},${def.selection.startCol}`;
         byCell.set(k, [...(byCell.get(k) ?? []), { code, color }]);
+        regions.push({ code, color, sel: def.selection });
       } else {
         others.push({
           code,
@@ -359,7 +361,7 @@ function App() {
         });
       }
     }
-    return { byCell, others };
+    return { byCell, others, regions };
   }, [config, monitors, curIdx, nameMap]);
 
   const previewSel = preview ? config?.shortcuts.keys[preview]?.selection ?? null : null;
@@ -506,6 +508,25 @@ function App() {
             </div>
           );
         })}
+        {/* Saved-region tints: every shortcut on this display faintly
+            washes its region in its chip color, so the layout reads at a
+            glance. Hidden mid-drag and while a chip preview is showing so
+            they never compete with the active selection. */}
+        {!activeSel &&
+          !previewSel &&
+          regions.map((r) => (
+            <div
+              key={`tint-${r.code}`}
+              className="region-tint"
+              style={
+                {
+                  "--tint": r.color,
+                  gridRow: `${r.sel.startRow + 1} / ${r.sel.endRow + 2}`,
+                  gridColumn: `${r.sel.startCol + 1} / ${r.sel.endCol + 2}`,
+                } as React.CSSProperties
+              }
+            />
+          ))}
         {/* Preview outline: one overlay spanning the region, so the dashed
             border is continuous instead of chopped by the cell gaps. */}
         {previewSel && (
