@@ -1,5 +1,5 @@
 {
-  "comment": "Golden vectors for config validation parity: TS validateConfig (src/configSchema.ts, Yup) and Rust validate_config (src-tauri/src/config.rs) must agree on every case. Consumed by src/fixtures.test.ts and the config.rs fixture tests.",
+  "comment": "Golden vectors for config validation parity: TS validateConfig (src/configSchema.ts, Zod from the generated schema) and Rust validate_config (src-tauri/src/config.rs, jsonschema), plus each side's cross-field checks, must agree on every case. Consumed by src/fixtures.test.ts and the config.rs fixture tests.",
   "cases": [
     {
       "name": "valid minimal",

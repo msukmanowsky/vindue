@@ -63,7 +63,7 @@ parses `tauri.conf.json` in seconds.
   config shape in Rust, run `npm run docs:gen`, commit the generated files;
   never hand-edit them (same CI drift gate).
 - No new runtime dependencies without justification in the PR; stay on the
-  existing stack (Tauri APIs, axum, rmcp, utoipa, Yup).
+  existing stack (Tauri APIs, axum, rmcp, utoipa, schemars + jsonschema, Zod).
 
 ## Gotchas
 

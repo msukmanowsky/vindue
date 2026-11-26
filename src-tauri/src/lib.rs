@@ -375,7 +375,7 @@ fn restore_stored_hotkey(app: &tauri::AppHandle) {
 }
 
 /// The full config-save pipeline, shared by the Settings UI and the HTTP
-/// API: validate (Rust twin of the Yup schema) → store write → broadcast
+/// API: validate (the generated config schema) → store write → broadcast
 /// `config-saved` (open panels live-reload) → hotkey swap if changed →
 /// API-server rebind if changed.
 #[tauri::command]

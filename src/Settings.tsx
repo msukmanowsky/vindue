@@ -1,11 +1,10 @@
 // Settings window: a form view (default) plus a raw-JSON view of config.json,
-// both validated against the same Yup schema. The form autosaves (debounced)
+// both validated against the schema generated from the Rust config structs. The form autosaves (debounced)
 // like a native macOS settings window; the JSON view applies explicitly,
 // since half-typed JSON is never valid. External edits to the file are
 // picked up automatically (file-stamp poll + store reload), so there is no
 // Reload button.
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { ValidationError } from "yup";
 import { availableMonitors, type Monitor } from "@tauri-apps/api/window";
 import { appConfigDir, homeDir } from "@tauri-apps/api/path";
 import { openPath, openUrl } from "@tauri-apps/plugin-opener";
@@ -23,7 +22,7 @@ import {
   SquareDashedMousePointer,
   X,
 } from "lucide-react";
-import { validateConfig } from "./configSchema";
+import { ConfigValidationError, validateConfig } from "./configSchema";
 import {
   DEFAULT_CONFIG,
   readRawConfig,
@@ -308,7 +307,7 @@ export default function Settings() {
       // Invalid config on disk: drop into the JSON view for manual repair.
       setForm(null);
       setText(str);
-      setErrors(e instanceof ValidationError ? e.errors.map(String) : [String(e)]);
+      setErrors(e instanceof ConfigValidationError ? e.errors : [String(e)]);
       setView("json");
     }
   };
@@ -459,7 +458,7 @@ export default function Settings() {
     try {
       valid = await validateConfig(parsed);
     } catch (e) {
-      setErrors(e instanceof ValidationError ? e.errors.map(String) : [String(e)]);
+      setErrors(e instanceof ConfigValidationError ? e.errors : [String(e)]);
       return false;
     }
     setErrors([]);
@@ -549,7 +548,7 @@ export default function Settings() {
     try {
       valid = await validateConfig(value);
     } catch (e) {
-      setErrors(e instanceof ValidationError ? e.errors.map(String) : [String(e)]);
+      setErrors(e instanceof ConfigValidationError ? e.errors : [String(e)]);
       return;
     }
     setErrors([]);

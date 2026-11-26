@@ -1,162 +1,91 @@
-// Standardized schema for config.json, enforced with Yup in the Settings UI.
-// Top-level keys mirror the Settings UI sections: general, grid, keybindings,
-// shortcuts, api. The Rust port (validate_config in src-tauri/src/config.rs)
-// is pinned to the same accept/reject behavior by fixtures/validate-cases.json
-// — both suites consume it.
-import * as yup from "yup";
-import { SHORTCUT_KEY_RE } from "./shortcuts";
+// config.json validation and types, derived from ONE definition: the JSON
+// Schema generated from the Rust config structs (src-tauri/src/config.rs →
+// docgen → src/generated/configSchema.ts). Nothing here restates the shape:
+//   - types:     FromSchema<typeof configJsonSchema> (compile time — a schema
+//                change the TS code doesn't handle fails `tsc`)
+//   - validator: z.fromJSONSchema(configJsonSchema) (runtime)
+// plus the two cross-field rules a schema can't express, mirrored by the
+// Rust validate_config. fixtures/validate-cases.json pins both sides to the
+// same accept/reject decisions.
+import { z } from "zod";
+import type { FromSchema } from "json-schema-to-ts";
+import { configJsonSchema } from "./generated/configSchema";
 
-const selectionSchema = yup
-  .object({
-    startRow: yup.number().integer().min(0).required(),
-    endRow: yup.number().integer().min(0).required(),
-    startCol: yup.number().integer().min(0).required(),
-    endCol: yup.number().integer().min(0).required(),
-  })
-  .noUnknown()
-  .test(
-    "ordered",
-    "selection start must be <= end",
-    (v) => v == null || (v.startRow <= v.endRow && v.startCol <= v.endCol),
-  );
+/** config.json exactly as the schema describes it. */
+export type ConfigFile = FromSchema<typeof configJsonSchema>;
+export type GridConfig = ConfigFile["grid"];
+export type ShortcutsConfig = ConfigFile["shortcuts"];
+export type PanelAssignment = ShortcutsConfig["assignment"];
+export type ShortcutDef = ShortcutsConfig["keys"][string];
+export type MonitorRef = NonNullable<ShortcutDef["monitor"]>;
+export type Selection = ShortcutDef["selection"];
 
-const monitorRefSchema = yup
-  .object({
-    name: yup.string().nullable().defined(),
-    index: yup.number().integer().min(0).required(),
-  })
-  .noUnknown()
-  .required();
+const zodConfig = z.fromJSONSchema(
+  // The generated const is deeply readonly; Zod's input type isn't.
+  configJsonSchema as unknown as Parameters<typeof z.fromJSONSchema>[0],
+);
 
-const shortcutDefSchema = yup
-  .object({
-    monitor: monitorRefSchema.nullable().defined(),
-    selection: selectionSchema.required(),
-  })
-  .noUnknown()
-  .required();
+/** One validation problem, located by its path into the config value. */
+export interface ConfigIssue {
+  /** Path to the offending value, e.g. ["grid", "rows"]. */
+  path: (string | number)[];
+  /** Unknown keys reported at `path` (an object), when that's the problem. */
+  keys?: string[];
+  message: string;
+}
 
-const pxSchema = (name: string) =>
-  yup.number().integer().min(0).max(300).required(`${name} must be 0-300`);
+/** Thrown by validateConfig; `errors` are display strings, `issues` located. */
+export class ConfigValidationError extends Error {
+  readonly issues: ConfigIssue[];
+  readonly errors: string[];
+  constructor(issues: ConfigIssue[]) {
+    const errors = issues.map(
+      (i) => `${i.path.length ? i.path.join(".") : "config"}: ${i.message}`,
+    );
+    super(errors.join("; "));
+    this.name = "ConfigValidationError";
+    this.issues = issues;
+    this.errors = errors;
+  }
+}
 
-export const configSchema = yup
-  .object({
-    version: yup.number().integer().required(),
-    grid: yup
-      .object({
-        rows: yup.number().integer().min(1).max(12).required(),
-        cols: yup.number().integer().min(1).max(12).required(),
-        windowGap: yup
-          .object({
-            width: pxSchema("grid.windowGap.width"),
-            height: pxSchema("grid.windowGap.height"),
-          })
-          .noUnknown()
-          .required(),
-        screenMargins: yup
-          .object({
-            top: pxSchema("grid.screenMargins.top"),
-            right: pxSchema("grid.screenMargins.right"),
-            bottom: pxSchema("grid.screenMargins.bottom"),
-            left: pxSchema("grid.screenMargins.left"),
-          })
-          .noUnknown()
-          .required(),
-      })
-      .noUnknown()
-      .required(),
-    keybindings: yup
-      .object({
-        // "" = no global hotkey (the tray still opens the panel). Note:
-        // .required() would reject the empty string — .defined() is the
-        // parity match for the Rust check (present and a string).
-        openPanel: yup.string().defined(),
-      })
-      .noUnknown()
-      .required(),
-    shortcuts: yup
-      .object({
-        assignment: yup
-          .string()
-          .oneOf(["pinned", "relative"], "shortcuts.assignment must be \"pinned\" or \"relative\"")
-          .required(),
-        keys: yup
-          .mixed()
-          .test(
-            "shortcut-keys",
-            "shortcuts.keys must map assignable keys (digits, ` - = [ ] \\ ; ' , . /) to { monitor, selection }",
-            async (value) => {
-              if (value == null) return true;
-              if (typeof value !== "object" || Array.isArray(value)) return false;
-              for (const [key, def] of Object.entries(value as Record<string, unknown>)) {
-                if (!SHORTCUT_KEY_RE.test(key)) return false;
-                try {
-                  await shortcutDefSchema.validate(def, { strict: true });
-                } catch {
-                  return false;
-                }
-              }
-              return true;
-            },
-          )
-          .required(),
-      })
-      .noUnknown()
-      .required(),
-    api: yup
-      .object({
-        port: yup.number().integer().min(1024).max(65535).required(),
-        enabled: yup.boolean().required(),
-      })
-      .noUnknown()
-      .required(),
-    // Added after 0.1.0: config files written before this section existed
-    // lack `general` — absent is valid and consumers default it (parity with
-    // the Rust validator, which also treats it as optional). When present it
-    // must be exactly { autostart: boolean }; null is rejected (object
-    // schemas are non-nullable by default), matching Rust's check_obj.
-    general: yup
-      .object({
-        autostart: yup.boolean().required(),
-      })
-      .noUnknown()
-      .optional(),
-  })
-  .noUnknown()
-  .test(
-    "bounds",
-    "shortcut selections must fit within grid rows/cols",
-    (v) => {
-      if (v == null) return true;
-      const grid = v.grid as { rows?: number; cols?: number } | undefined;
-      const shortcuts = v.shortcuts as
-        | { keys?: Record<string, { selection?: { endRow?: number; endCol?: number } }> }
-        | undefined;
-      if (!grid || typeof grid.rows !== "number" || typeof grid.cols !== "number") return true;
-      for (const def of Object.values(shortcuts?.keys ?? {})) {
-        const s = def?.selection;
-        if (!s) continue;
-        if (
-          typeof s.endRow === "number" &&
-          typeof s.endCol === "number" &&
-          (s.endRow >= grid.rows || s.endCol >= grid.cols)
-        ) {
-          return false;
-        }
-      }
-      return true;
-    },
-  )
-  .required();
+/** The cross-field rules (run on a schema-valid config). */
+function selectionIssues(cfg: ConfigFile): ConfigIssue[] {
+  const issues: ConfigIssue[] = [];
+  const { rows, cols } = cfg.grid;
+  for (const [key, def] of Object.entries(cfg.shortcuts.keys)) {
+    const s = def.selection;
+    const path = ["shortcuts", "keys", key, "selection"];
+    if (s.startRow > s.endRow || s.startCol > s.endCol) {
+      issues.push({ path, message: "start must be <= end" });
+    }
+    if (s.endRow >= rows || s.endCol >= cols) {
+      issues.push({ path, message: `must fit within the ${rows}×${cols} grid` });
+    }
+  }
+  return issues;
+}
+
+/** All problems with a config value (empty = valid). */
+export function configIssues(value: unknown): ConfigIssue[] {
+  const r = zodConfig.safeParse(value);
+  if (!r.success) {
+    return r.error.issues.map((i) => ({
+      path: i.path.map((p) => (typeof p === "symbol" ? String(p) : p)),
+      keys: i.code === "unrecognized_keys" ? i.keys : undefined,
+      message: i.message,
+    }));
+  }
+  return selectionIssues(value as ConfigFile);
+}
 
 /**
- * Validate a parsed config.json object. strict: no cast — JSON.parse already
- * gives correct types, and yup's default cast would silently strip unknown
- * keys instead of rejecting them.
+ * Validate a config value; resolves to it unchanged, or rejects with a
+ * ConfigValidationError listing every problem. Async for call-site
+ * compatibility (callers await it).
  */
 export async function validateConfig(value: unknown): Promise<Record<string, unknown>> {
-  return (await configSchema.validate(value, {
-    abortEarly: false,
-    strict: true,
-  })) as Record<string, unknown>;
+  const issues = configIssues(value);
+  if (issues.length) throw new ConfigValidationError(issues);
+  return value as Record<string, unknown>;
 }

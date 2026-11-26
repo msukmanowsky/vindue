@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { validateConfig } from "./configSchema";
+import { ConfigValidationError, configIssues, validateConfig } from "./configSchema";
+import { DEFAULT_CONFIG } from "./store";
 
 const sel = { startRow: 0, endRow: 5, startCol: 0, endCol: 2 };
 
@@ -218,5 +219,46 @@ describe("configSchema", () => {
     it("rejects general without autostart", async () => {
       await expect(validateConfig({ ...valid, general: {} })).rejects.toThrow();
     });
+  });
+});
+
+describe("schema-derived validation", () => {
+  it("accepts the default config (DEFAULT_CONFIG is typed by the schema too)", async () => {
+    await expect(validateConfig({ version: 1, ...DEFAULT_CONFIG })).resolves.toBeDefined();
+  });
+
+  it("locates each problem by path", () => {
+    const issues = configIssues({
+      version: 1,
+      ...DEFAULT_CONFIG,
+      grid: { ...DEFAULT_CONFIG.grid, rows: 13 },
+      api: { ...DEFAULT_CONFIG.api, extra: true },
+    });
+    expect(issues.some((i) => i.path.join(".") === "grid.rows")).toBe(true);
+    const unknown = issues.find((i) => i.path.join(".") === "api");
+    expect(unknown?.keys).toEqual(["extra"]);
+  });
+
+  it("reports cross-field selection problems at the selection", () => {
+    const issues = configIssues({
+      version: 1,
+      ...DEFAULT_CONFIG,
+      shortcuts: {
+        assignment: "pinned",
+        keys: {
+          Digit1: { monitor: null, selection: { startRow: 3, endRow: 1, startCol: 0, endCol: 9 } },
+        },
+      },
+    });
+    expect(issues.map((i) => i.path.join("."))).toEqual([
+      "shortcuts.keys.Digit1.selection",
+      "shortcuts.keys.Digit1.selection",
+    ]);
+  });
+
+  it("throws ConfigValidationError with display strings", async () => {
+    const err = await validateConfig({ nope: 1 }).catch((e) => e);
+    expect(err).toBeInstanceOf(ConfigValidationError);
+    expect(err.errors.length).toBeGreaterThan(0);
   });
 });

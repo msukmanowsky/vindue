@@ -2,19 +2,13 @@
 // All values are PHYSICAL PIXELS in global screen space (Tauri monitor units).
 // The Rust side divides by the monitor's scaleFactor to get macOS points.
 
+import type { GridConfig, Selection } from "./configSchema";
+
 /**
- * The `grid` config section: subdivision plus spacing. Mirrored 1:1 by the
- * Rust `GridCfg` in src-tauri/src/config.rs — golden-vector fixtures in
- * fixtures/ pin both implementations to the same behavior.
+ * The `grid` config section and a grid region, both typed from the schema
+ * generated from the Rust config structs (see src/configSchema.ts).
  */
-export interface GridConfig {
-  rows: number;
-  cols: number;
-  /** Gap between adjacent placed windows; each window is inset by half. */
-  windowGap: { width: number; height: number };
-  /** Insets from the screen (work area) edges. */
-  screenMargins: { top: number; right: number; bottom: number; left: number };
-}
+export type { GridConfig, Selection };
 
 export interface Rect {
   x: number;
@@ -29,13 +23,6 @@ export interface Cell {
 }
 
 /** Inclusive normalized selection. */
-export interface Selection {
-  startRow: number;
-  endRow: number;
-  startCol: number;
-  endCol: number;
-}
-
 export function selectionFromCells(a: Cell, b: Cell): Selection {
   return {
     startRow: Math.min(a.row, b.row),

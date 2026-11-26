@@ -30,13 +30,9 @@ export const configJsonSchema = {
     },
     "general": {
       "additionalProperties": false,
-      "default": {
-        "autostart": true
-      },
       "description": "Startup behavior (optional; defaults apply when absent).",
       "properties": {
         "autostart": {
-          "default": true,
           "description": "Launch Vindue at login (a macOS background item).",
           "type": "boolean"
         }

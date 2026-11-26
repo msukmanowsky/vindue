@@ -252,27 +252,31 @@ pub struct Config {
 
 /// JSON Schema for config.json, derived from the structs above — the one
 /// definition every validator and type is generated from. Subschemas are
-/// inlined (no $refs) so consumers can walk it by path, and schemars'
-/// integer `format` hints are dropped: they carry no constraint we rely on,
-/// and int64 would make some consumers (Zod) expect a bigint.
+/// inlined (no $refs) so consumers can walk it by path. Two kinds of
+/// schemars hints are dropped: integer `format`s (no constraint we rely on;
+/// int64 would make Zod expect a bigint) and `default`s from serde defaults
+/// (Zod would fill them in, accepting `"general": {}` that Rust's validator
+/// — which ignores `default` — rejects; absent sections are defaulted in
+/// code instead).
 pub fn config_json_schema() -> Value {
     let generator = schemars::generate::SchemaSettings::draft2020_12()
         .with(|s| s.inline_subschemas = true)
         .into_generator();
     let mut v = generator.into_root_schema_for::<Config>().to_value();
-    fn strip_formats(v: &mut Value) {
+    fn strip_hints(v: &mut Value) {
         match v {
             Value::Object(m) => {
                 if m.get("type").and_then(Value::as_str) == Some("integer") {
                     m.remove("format");
                 }
-                m.values_mut().for_each(strip_formats);
+                m.remove("default");
+                m.values_mut().for_each(strip_hints);
             }
-            Value::Array(a) => a.iter_mut().for_each(strip_formats),
+            Value::Array(a) => a.iter_mut().for_each(strip_hints),
             _ => {}
         }
     }
-    strip_formats(&mut v);
+    strip_hints(&mut v);
     v["$id"] = json!("https://vindue.app/config.schema.json");
     v
 }

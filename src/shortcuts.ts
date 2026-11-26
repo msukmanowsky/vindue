@@ -1,21 +1,12 @@
 // Shortcut model shared by the panel, the settings UI, and the schema.
-import type { Selection } from "./geometry";
-
 /**
- * A monitor as referenced by a saved shortcut. Monitors have no stable OS
- * identity, so we save both the name (preferred, stable for fixed setups)
- * and the enumeration index (fallback). `null` means "relative": apply on
- * whichever display the panel is currently on.
+ * A saved shortcut and the monitor it references, typed from the generated
+ * schema. Monitors have no stable OS identity, so a ref saves both the name
+ * (preferred, stable for fixed setups) and the enumeration index (fallback);
+ * a null monitor means "relative": apply on the panel's current display.
  */
-export interface MonitorRef {
-  name: string | null;
-  index: number;
-}
-
-export interface ShortcutDef {
-  monitor: MonitorRef | null;
-  selection: Selection;
-}
+import type { MonitorRef, ShortcutDef } from "./configSchema";
+export type { MonitorRef, ShortcutDef };
 
 /** Assignable keys, keyed by physical key code (layout-independent). */
 export const SHORTCUT_KEYS: Record<string, string> = {

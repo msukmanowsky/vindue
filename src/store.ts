@@ -6,22 +6,18 @@
 // pinned to this shape from both directions — see src/store.test.ts and the
 // Rust `default_config_is_the_documented_shape` test.
 import { load } from "@tauri-apps/plugin-store";
-import type { GridConfig } from "./geometry";
-import type { ShortcutDef } from "./shortcuts";
+import type { ConfigFile, GridConfig, ShortcutDef } from "./configSchema";
 
 /** What a panel-mode assignment (key + drag) saves as its monitor binding. */
-export type PanelAssignment = "pinned" | "relative";
+export type { PanelAssignment } from "./configSchema";
 
-export interface AppConfig {
-  general: { autostart: boolean };
-  grid: GridConfig;
-  keybindings: { openPanel: string };
-  shortcuts: {
-    assignment: PanelAssignment;
-    keys: Record<string, ShortcutDef>;
-  };
-  api: { port: number; enabled: boolean };
-}
+/**
+ * The in-memory config: the schema's shape minus `version` (tracked
+ * separately), with the optional `general` section always filled in.
+ */
+export type AppConfig = Omit<ConfigFile, "version" | "general"> & {
+  general: NonNullable<ConfigFile["general"]>;
+};
 
 export const DEFAULT_CONFIG: AppConfig = {
   general: { autostart: true },

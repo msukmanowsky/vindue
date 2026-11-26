@@ -63,7 +63,7 @@ export function openSettings(): Promise<void> {
 }
 
 /**
- * The one save pipeline: validate (Rust twin of the Yup schema) → store
+ * The one save pipeline: validate (the generated config schema) → store
  * write → broadcast `config-saved` to open panels → swap the global hotkey
  * if changed → rebind the API server if changed. Rejects with a joined
  * validation-error or hotkey-conflict message.
