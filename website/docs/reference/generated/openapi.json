@@ -15,20 +15,25 @@
         "type": "object"
       },
       "Selection": {
+        "description": "A rectangular block of grid cells; rows/cols are 0-based and inclusive.",
         "properties": {
           "endCol": {
+            "description": "Last column of the region (0-based, inclusive).",
             "format": "int64",
             "type": "integer"
           },
           "endRow": {
+            "description": "Last row of the region (0-based, inclusive).",
             "format": "int64",
             "type": "integer"
           },
           "startCol": {
+            "description": "First column of the region (0-based).",
             "format": "int64",
             "type": "integer"
           },
           "startRow": {
+            "description": "First row of the region (0-based).",
             "format": "int64",
             "type": "integer"
           }

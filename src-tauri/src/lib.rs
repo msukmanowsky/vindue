@@ -34,6 +34,13 @@ pub fn doc_artifacts() -> (String, String) {
     )
 }
 
+/// config.json's JSON Schema (derived from the config structs), pretty
+/// JSON — the `docgen` bin writes it for the TS side and the website, and
+/// the CI drift gate fails on any diff against the committed copies.
+pub fn config_schema_artifact() -> String {
+    serde_json::to_string_pretty(&config::config_json_schema()).expect("schema pretty-prints")
+}
+
 const CONFIG_FILE: &str = "config.json";
 const STRIP_LABELS: [&str; 4] = ["hl-top", "hl-bottom", "hl-left", "hl-right"];
 // Panels are created dynamically, one per display: panel-0, panel-1, …

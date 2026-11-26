@@ -9,6 +9,7 @@
 //   - selection_to_rect <-> selectionToRect (fixtures/rect-cases.json)
 //   - preset_selection <-> presetSelection (fixtures/preset-cases.json)
 // Any drift between the languages fails at least one test suite.
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -24,79 +25,163 @@ pub const DEFAULT_HOTKEY: &str = "";
 pub const DEFAULT_API_PORT: u16 = 47725;
 
 // ---------- typed shape (serde, camelCase on the wire) ----------
+//
+// These structs are the single source of truth for config.json's shape.
+// `config_json_schema()` derives a JSON Schema from them (schemars), which
+// docgen writes to src/generated/configSchema.ts (TS: types via FromSchema +
+// the Zod validator) and website/static/config.schema.json (editors). Doc
+// comments become schema descriptions (editor autocomplete/hover text).
+// `#[schemars(...)]` attributes shape only the schema, never runtime serde.
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, utoipa::ToSchema)]
+/// A rectangular block of grid cells; rows/cols are 0-based and inclusive.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, utoipa::ToSchema, JsonSchema)]
 #[serde(rename_all = "camelCase")]
+#[schemars(deny_unknown_fields)]
 pub struct Selection {
+    /// First row of the region (0-based).
+    #[schemars(range(min = 0))]
     pub start_row: i64,
+    /// Last row of the region (0-based, inclusive).
+    #[schemars(range(min = 0))]
     pub end_row: i64,
+    /// First column of the region (0-based).
+    #[schemars(range(min = 0))]
     pub start_col: i64,
+    /// Last column of the region (0-based, inclusive).
+    #[schemars(range(min = 0))]
     pub end_col: i64,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+// Struct-level `required` lists (via extend) instead of per-field
+// `#[schemars(required)]`: on an Option field the latter also drops `null`
+// from the type, but these keys must be present AND may be null.
+
+/// The display a pinned shortcut belongs to.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
+#[schemars(deny_unknown_fields, extend("required" = ["name", "index"]))]
 pub struct MonitorRef {
+    /// Canonical display label (e.g. "DELL U2720Q (left)"), or null.
     pub name: Option<String>,
+    /// Display index, used when the name no longer matches.
+    #[schemars(range(min = 0))]
     pub index: i64,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+/// A saved shortcut: where it applies and which region it fills.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[schemars(deny_unknown_fields, extend("required" = ["monitor", "selection"]))]
 pub struct ShortcutDef {
+    /// Display to apply on; null = relative (the panel's display).
     pub monitor: Option<MonitorRef>,
+    /// Grid region the window fills.
     pub selection: Selection,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+/// How panel assignments (key + drag) are saved.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum Assignment {
+    /// Bind the shortcut to the display it was created on.
     Pinned,
+    /// Save no display; the shortcut follows the panel at apply time.
     Relative,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+/// Gap between adjacent placed windows, in points (each window is inset by half).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[schemars(deny_unknown_fields)]
 pub struct Gap {
+    /// Horizontal gap in points (0-300).
+    #[schemars(range(min = 0, max = 300))]
     pub width: i64,
+    /// Vertical gap in points (0-300).
+    #[schemars(range(min = 0, max = 300))]
     pub height: i64,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+/// Insets from each screen edge, in points.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[schemars(deny_unknown_fields)]
 pub struct Edges {
+    /// Top inset in points (0-300).
+    #[schemars(range(min = 0, max = 300))]
     pub top: i64,
+    /// Right inset in points (0-300).
+    #[schemars(range(min = 0, max = 300))]
     pub right: i64,
+    /// Bottom inset in points (0-300).
+    #[schemars(range(min = 0, max = 300))]
     pub bottom: i64,
+    /// Left inset in points (0-300).
+    #[schemars(range(min = 0, max = 300))]
     pub left: i64,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+/// How the panel divides each display.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
+#[schemars(deny_unknown_fields)]
 pub struct GridCfg {
+    /// Grid rows (1-12). Changing it rescales saved shortcuts.
+    #[schemars(range(min = 1, max = 12))]
     pub rows: i64,
+    /// Grid columns (1-12). Changing it rescales saved shortcuts.
+    #[schemars(range(min = 1, max = 12))]
     pub cols: i64,
+    /// Gap between adjacent placed windows, in points.
     pub window_gap: Gap,
+    /// Insets from each screen edge, in points.
     pub screen_margins: Edges,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+/// Global hotkeys.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
+#[schemars(deny_unknown_fields)]
 pub struct KeybindingsCfg {
+    /// Hotkey that toggles the panel, e.g. "Cmd+Shift+Space"; "" = none
+    /// (the menu-bar icon always opens it).
     pub open_panel: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+/// Keyboard shortcuts that apply saved regions while the panel is open.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[schemars(deny_unknown_fields)]
 pub struct ShortcutsCfg {
+    /// How panel assignments save: "pinned" (to their display) or "relative".
     pub assignment: Assignment,
+    /// Saved shortcuts by physical key code (Digit0-9, Backquote, Minus,
+    /// Equal, BracketLeft, BracketRight, Backslash, Semicolon, Quote, Comma,
+    /// Period, Slash).
+    #[schemars(extend("propertyNames" = { "pattern": SHORTCUT_KEY_PATTERN }))]
     pub keys: HashMap<String, ShortcutDef>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+/// Physical key codes that can hold a shortcut — the same set as
+/// SHORTCUT_KEYS / SHORTCUT_KEY_RE in src/shortcuts.ts.
+pub const SHORTCUT_KEY_PATTERN: &str =
+    "^(Digit[0-9]|Backquote|Minus|Equal|BracketLeft|BracketRight|Backslash|Semicolon|Quote|Comma|Period|Slash)$";
+
+/// The loopback control API (REST /api/v1) and MCP endpoint (/mcp).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[schemars(deny_unknown_fields)]
 pub struct ApiCfg {
+    /// Port on 127.0.0.1 (1024-65535); the next free port is used if taken.
+    #[schemars(range(min = 1024, max = 65535))]
     pub port: u16,
+    /// Run the local API and MCP server.
     pub enabled: bool,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+/// Startup behavior.
+// `required` via extend: the serde default (runtime leniency) would
+// otherwise make autostart optional in the schema, but a present `general`
+// section must spell it out.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[schemars(deny_unknown_fields, extend("required" = ["autostart"]))]
 pub struct GeneralCfg {
+    /// Launch Vindue at login (a macOS background item).
     #[serde(default = "default_true")]
     pub autostart: bool,
 }
@@ -111,18 +196,54 @@ impl Default for GeneralCfg {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+/// Vindue's config.json.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
+#[schemars(deny_unknown_fields, title = "Vindue config.json")]
 pub struct Config {
+    /// Config format version (currently 1).
+    pub version: i64,
+    /// How the panel divides each display.
     pub grid: GridCfg,
+    /// Global hotkeys.
     pub keybindings: KeybindingsCfg,
+    /// Keyboard shortcuts that apply saved regions while the panel is open.
     pub shortcuts: ShortcutsCfg,
+    /// The loopback control API and MCP endpoint.
     pub api: ApiCfg,
-    /// Added after 0.1.0 shipped: config files written by 0.1.0 lack it, so
-    /// it deserializes (and validates) as absent-with-defaults rather than
-    /// forcing a reseed. Present in every freshly seeded/saved config.
+    /// Startup behavior (optional; defaults apply when absent).
+    // Added after 0.1.0 shipped: config files written by 0.1.0 lack it, so
+    // it deserializes (and validates) as absent-with-defaults rather than
+    // forcing a reseed.
     #[serde(default)]
     pub general: GeneralCfg,
+}
+
+/// JSON Schema for config.json, derived from the structs above — the one
+/// definition every validator and type is generated from. Subschemas are
+/// inlined (no $refs) so consumers can walk it by path, and schemars'
+/// integer `format` hints are dropped: they carry no constraint we rely on,
+/// and int64 would make some consumers (Zod) expect a bigint.
+pub fn config_json_schema() -> Value {
+    let generator = schemars::generate::SchemaSettings::draft2020_12()
+        .with(|s| s.inline_subschemas = true)
+        .into_generator();
+    let mut v = generator.into_root_schema_for::<Config>().to_value();
+    fn strip_formats(v: &mut Value) {
+        match v {
+            Value::Object(m) => {
+                if m.get("type").and_then(Value::as_str) == Some("integer") {
+                    m.remove("format");
+                }
+                m.values_mut().for_each(strip_formats);
+            }
+            Value::Array(a) => a.iter_mut().for_each(strip_formats),
+            _ => {}
+        }
+    }
+    strip_formats(&mut v);
+    v["$id"] = json!("https://vindue.app/config.schema.json");
+    v
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]

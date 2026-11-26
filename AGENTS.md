@@ -56,6 +56,12 @@ parses `tauri.conf.json` in seconds.
   and `website/docs/reference/http-api/` renders from the spec. Touch the
   API surface → run `npm run docs:all` and commit the regenerated files; CI
   drift gates fail otherwise. Never hand-edit files under those two dirs.
+- config.json's shape has **one source**: the structs in
+  `src-tauri/src/config.rs`. docgen derives a JSON Schema from them
+  (schemars) into `src/generated/configSchema.ts` (TS types + validator) and
+  `website/static/config.schema.json` (published for editors). Change the
+  config shape in Rust, run `npm run docs:gen`, commit the generated files;
+  never hand-edit them (same CI drift gate).
 - No new runtime dependencies without justification in the PR; stay on the
   existing stack (Tauri APIs, axum, rmcp, utoipa, Yup).
 

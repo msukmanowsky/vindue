@@ -75,7 +75,9 @@ jobs:
         working-directory: src-tauri
 
       # Docs drift gate: the committed OpenAPI spec + MCP tool catalog are
-      # generated from the code (utoipa annotations + the rmcp router).
+      # generated from the code (utoipa annotations + the rmcp router), and
+      # the config JSON Schema (TS const + published copy) from the config
+      # structs.
       # Regenerate and fail on any diff — the human docs cannot silently
       # diverge from the API surface.
       - run: cargo run --quiet --bin docgen
@@ -83,8 +85,8 @@ jobs:
 
       - name: Docs drift gate (generated JSON)
         run: |
-          if ! git diff --exit-code -- website/docs/reference/generated; then
-            echo "::error::Generated API docs are stale — run 'npm run docs:all' and commit the result."
+          if ! git diff --exit-code -- website/docs/reference/generated src/generated website/static/config.schema.json; then
+            echo "::error::Generated API docs or config schema are stale — run 'npm run docs:all' and commit the result."
             exit 1
           fi
 

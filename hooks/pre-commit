@@ -12,7 +12,7 @@ set -e
 
 root="$(git rev-parse --show-toplevel)"
 
-if git diff --cached --name-only | grep -qE '^src-tauri/(src/(api|mcp|lib)\.rs|Cargo\.toml)$'; then
+if git diff --cached --name-only | grep -qE '^src-tauri/(src/(api|mcp|lib|config)\.rs|Cargo\.toml)$'; then
   echo "pre-commit: API surface staged — regenerating doc artifacts…"
   (cd "$root/src-tauri" && cargo run --quiet --bin docgen)
   if [ -d "$root/website/node_modules" ]; then
@@ -20,11 +20,12 @@ if git diff --cached --name-only | grep -qE '^src-tauri/(src/(api|mcp|lib)\.rs|C
     # (forEach(async …)) and can exit 0 without writing anything. Clean first
     # so the staged pages are proven reproducible from the committed spec.
     (cd "$root/website" && npm run --silent clean-api-docs -- vindue && npm run --silent gen-api-docs -- vindue)
-    git add website/docs/reference/generated website/docs/reference/http-api
-    echo "pre-commit: regenerated + staged website/docs/reference/{generated,http-api}"
+    git add website/docs/reference/generated website/docs/reference/http-api \
+      src/generated website/static/config.schema.json
+    echo "pre-commit: regenerated + staged API docs and the config schema"
   else
     echo "pre-commit: website/node_modules missing — skipped MDX render."
     echo "pre-commit: finish with: (cd website && npm install && npm run gen-api-docs -- all)"
-    git add website/docs/reference/generated
+    git add website/docs/reference/generated src/generated website/static/config.schema.json
   fi
 fi
