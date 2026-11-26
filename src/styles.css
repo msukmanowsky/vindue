@@ -817,6 +817,60 @@ html.glass .kbd {
   border-color: var(--sel);
 }
 
+/* ----- copyable values (API endpoint, client snippets) ----- */
+
+.copy-field {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  background: var(--input-bg);
+  border: 1px solid var(--cell);
+  border-radius: 6px;
+  padding: 6px 6px 6px 10px;
+  min-width: 0;
+}
+
+.copy-field code,
+.copy-field pre {
+  flex: 1;
+  min-width: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--text);
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+  padding-top: 2px;
+}
+
+.copy-field code {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.copy-field pre {
+  white-space: pre;
+  overflow-x: auto;
+}
+
+.copy-field .copy {
+  flex: none;
+  background: var(--cell);
+  border: none;
+  color: var(--text-dim);
+  font-size: 11px;
+  padding: 3px 10px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.copy-field .copy:hover {
+  color: var(--text);
+  background: var(--cell-hover);
+}
+
 /* ----- switch rows ----- */
 
 .toggle-row {

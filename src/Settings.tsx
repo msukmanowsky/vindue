@@ -88,6 +88,39 @@ function DocLink({ path }: { path: string }) {
   );
 }
 
+/** Read-only, selectable value with a Copy button (endpoint, snippets). */
+function CopyField({
+  label,
+  value,
+  multiline = false,
+}: {
+  label: string;
+  value: string;
+  multiline?: boolean;
+}) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch (e) {
+      console.error("clipboard write failed:", e);
+    }
+  };
+  return (
+    <div className="field wide">
+      <span>{label}</span>
+      <div className={`copy-field${multiline ? " multiline" : ""}`}>
+        {multiline ? <pre>{value}</pre> : <code>{value}</code>}
+        <button className="copy" onClick={copy}>
+          {copied ? "Copied" : "Copy"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /** A labelled macOS-style switch row (a checkbox with role="switch"). */
 function Toggle({
   label,
@@ -126,7 +159,6 @@ export default function Settings() {
   const [pathAbs, setPathAbs] = useState<string | null>(null);
   const [pathDisplay, setPathDisplay] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const [copiedUrl, setCopiedUrl] = useState(false);
   const [apiStatus, setApiStatus] = useState<ApiInfo | null>(null);
   const [picking, setPicking] = useState(false);
   const [drag, setDrag] = useState<{ key: string; anchor: Cell; focus: Cell } | null>(null);
@@ -463,16 +495,7 @@ export default function Settings() {
     }
   };
 
-  const copyMcpUrl = async () => {
-    if (!form) return;
-    try {
-      await navigator.clipboard.writeText(`http://127.0.0.1:${form.api.port}/mcp`);
-      setCopiedUrl(true);
-      setTimeout(() => setCopiedUrl(false), 1500);
-    } catch (e) {
-      console.error("clipboard write failed:", e);
-    }
-  };
+  const mcpUrl = `http://127.0.0.1:${form?.api.port ?? 47725}/mcp`;
 
   // ----- form mutation helpers -----
 
@@ -879,17 +902,20 @@ export default function Settings() {
                   patch({ api: { ...form.api, port: n } }),
                 )}
               </div>
-              <div className="field wide">
-                <span>MCP endpoint</span>
-                <div className="hotkey-row">
-                  <code className="api-url">
-                    http://127.0.0.1:{form.api.port}/mcp
-                  </code>
-                  <button className="copy" onClick={copyMcpUrl}>
-                    {copiedUrl ? "Copied" : "Copy"}
-                  </button>
-                </div>
-              </div>
+              <CopyField label="MCP endpoint" value={mcpUrl} />
+              <CopyField
+                label="Claude Code"
+                value={`claude mcp add --transport http vindue ${mcpUrl}`}
+              />
+              <CopyField
+                label="Other MCP clients (JSON config)"
+                multiline
+                value={JSON.stringify(
+                  { mcpServers: { vindue: { type: "http", url: mcpUrl } } },
+                  null,
+                  2,
+                )}
+              />
               {apiStatus && (
                 <p className="hint">
                   {apiStatus.running
