@@ -1,5 +1,27 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Live destination preview: while dragging (or hovering a shortcut chip) the
+  on-screen outline frames where the window will land, and the footer shows
+  its size
+- Native glass panels — Liquid Glass on macOS 26+, HUD vibrancy before that
+- Copy-ready MCP setup (endpoint, `claude mcp add`, `mcpServers` JSON) in
+  Settings → API & MCP
+
+### Changed
+
+- Settings save automatically; the config.json view applies explicitly
+- Settings use a sidebar with one section per pane, switches for on/off
+  options, one-line help with docs links, and a larger drag-to-edit region
+  grid per shortcut
+- Saved shortcut regions are faintly tinted on the panel grid
+- Panel footer hints use keycaps and higher contrast; header uses proper icons
+  with keyboard focus rings
+- Dependencies: Tauri 2.12.7, rmcp 3.11, utoipa 6, React 19.3.1, Vite 8.4
+
 ## [0.1.0] - 2026-09-25
 
 Initial release.

@@ -1,62 +1,68 @@
 ---
 sidebar_position: 3
 title: Settings
-description: Form and JSON views of the same config — grid, keybindings, shortcuts, API.
+description: Sidebar sections plus a raw config.json view — grid, hotkey, shortcuts, API & MCP. Changes save automatically.
 ---
 
 # Settings
 
-Tray menu → **Settings…** (or the ⚙ button in a panel). Two views of the same
-`config.json`, switchable at the top-right.
+Tray menu → **Settings…** (or the gear button in a panel). A sidebar lists the
+sections — **General**, **Grid**, **Hotkey**, **Shortcuts**, **API & MCP** —
+with the raw **config.json** view pinned at the bottom. Each section opens
+with a one-line summary and a *Learn more* link back to these docs.
 
-## Form view (default)
+**Changes save automatically** as you make them (about half a second after
+the last edit) and take effect immediately; a brief *Saved* confirms it. The
+window stays open.
 
-Sectioned layout mirroring the config namespaces 1:1:
+## Sections
 
 - **General** — *Launch Vindue at login*: registers Vindue as a macOS
   background item (it appears under System Settings → General → Login
   Items). On by default
 - **Grid** — rows/columns (1–12), window gap, and screen margins as inputs
   arranged around a monitor glyph
-- **Keybindings** — *Open Vindue*: a click-to-record hotkey field. Click,
-  press a modifier+key combination, done. The live hotkey is paused while
-  recording, so pressing the current combination records it instead of
-  firing; Esc cancels, blur exits. Opinionated admissibility rules reject
-  bare keys, Shift-only, Cmd/Alt+text-key, and macOS-reserved combos like
-  Cmd+Tab / Cmd+Space, with the reason shown on the spot. ✕ Clear removes the
-  hotkey entirely — the panel stays reachable from the menu bar, and **no
-  hotkey is the default**
+- **Hotkey** — *Open Vindue*: a click-to-record hotkey field. Click, press a
+  modifier+key combination, done — it registers as soon as you record it.
+  The live hotkey is paused while recording, so pressing the current
+  combination records it instead of firing; Esc cancels, blur exits.
+  Opinionated admissibility rules reject bare keys, Shift-only,
+  Cmd/Alt+text-key, and macOS-reserved combos like Cmd+Tab / Cmd+Space, with
+  the reason shown on the spot. ✕ Clear removes the hotkey entirely — the
+  panel stays reachable from the menu bar, and **no hotkey is the default**
 - **Shortcuts** — how panel assignments save: **Pinned** to the display
   they're created on (the default) or **Relative**, following the panel at
-  apply time. Plus the shortcut list: color chip, monitor dropdown,
-  drag-in-mini-grid region editor, and add-by-pressing-a-key (new shortcuts
-  from Add are relative, pinnable per row)
-- **API** — enable toggle + port for the loopback control server, a copyable
-  MCP endpoint URL, and live listening status
+  apply time. Plus one card per shortcut: color chip, a mini-grid you **drag
+  across to change the region** (labelled live, e.g. *Columns 1–3 · row 2*),
+  a monitor dropdown, and add-by-pressing-a-key (new shortcuts from Add are
+  relative, pinnable per card)
+- **API & MCP** — on/off switch + port for the loopback control server,
+  live listening status, and copy-ready setup: the MCP endpoint URL, a
+  `claude mcp add` command, and an `mcpServers` JSON block for other clients
 
-A successful **Save closes the window** — changes apply immediately; failures
-keep it open with inline errors.
-
-## JSON view
+## config.json view
 
 Raw `config.json` for hand-editing. The file's location sits above the
 textarea, with **Copy** and **Open** (launches your default JSON editor).
+Half-typed JSON is never valid, so this view doesn't autosave: press
+**Apply**. Leaving it for another section validates first.
 
 ## Validation & live behavior
 
-Both views validate against the same schema on save: unknown keys,
-out-of-range margins, malformed shortcuts, or selections outside the grid →
-inline errors. Changing the hotkey re-registers it live, with best-effort
-conflict detection (macOS often doesn't report collisions).
+Both views validate against the same schema: unknown keys, out-of-range
+margins, malformed shortcuts, or selections outside the grid → inline errors,
+and nothing is written until they're fixed. Changing the hotkey re-registers
+it live, with best-effort conflict detection (macOS often doesn't report
+collisions).
 
 - **Rescaling**: resizing the grid **rescales saved shortcuts
   proportionally** (best effort) — "left half" of 6×6 becomes the left half
-  of 8×8. JSON-view saves remap only selections that no longer fit, leaving
-  hand-adjusted ones alone
+  of 8×8. config.json applies remap only selections that no longer fit,
+  leaving hand-adjusted ones alone
 - **No Reload button**: while the window is open, `config.json` is watched
-  and external edits — by hand or by assigning shortcuts
-  from the panel — reload automatically. If you have unsaved edits when the
-  file changes, nothing is clobbered; you choose to overwrite (Save) or
-  discard
+  and external edits — by hand or by assigning shortcuts from the panel —
+  reload automatically. If the file changes while you have an edit that
+  hasn't saved yet, nothing is clobbered: your next change overwrites it, or
+  **Discard edits** takes the file's version
 
 See the [config reference](../reference/config) for the full file shape.
