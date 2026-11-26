@@ -122,6 +122,69 @@ function DocLink({ path }: { path: string }) {
   );
 }
 
+/**
+ * Number field that commits only finished values: typing edits local text,
+ * and the clamped number is committed on blur, Enter, or a stepper/arrow
+ * step. Committing every keystroke saved half-typed values (typing "12"
+ * into Rows passed through 1, rescaling every shortcut lossily; clearing
+ * the port bound the API to 1024) once Settings began autosaving.
+ */
+function NumberInput({
+  value,
+  min,
+  max,
+  onCommit,
+  ...rest
+}: {
+  value: number;
+  min: number;
+  max: number;
+  onCommit: (n: number) => void;
+} & Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "min" | "max">) {
+  const [text, setText] = useState(String(value));
+  const focused = useRef(false);
+  // Follow external changes (disk reloads, rescales) unless mid-edit.
+  useEffect(() => {
+    if (!focused.current) setText(String(value));
+  }, [value]);
+
+  const commit = (raw: string) => {
+    // An emptied field means "never mind", not "the minimum".
+    if (raw.trim() === "") {
+      setText(String(value));
+      return;
+    }
+    const n = clampNum(raw, min, max);
+    setText(String(n));
+    if (n !== value) onCommit(n);
+  };
+
+  return (
+    <input
+      {...rest}
+      type="number"
+      min={min}
+      max={max}
+      value={text}
+      onFocus={() => (focused.current = true)}
+      onBlur={(e) => {
+        focused.current = false;
+        commit(e.target.value);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") commit(e.currentTarget.value);
+      }}
+      onChange={(e) => {
+        setText(e.target.value);
+        // Stepper clicks and arrow keys produce whole values with no text
+        // input type — commit those immediately; typed text waits.
+        const it = (e.nativeEvent as InputEvent).inputType;
+        if (!it) commit(e.target.value);
+      }}
+    />
+  );
+}
+
 /** Read-only, selectable value with a Copy button (endpoint, snippets). */
 function CopyField({
   label,
@@ -640,24 +703,17 @@ export default function Settings() {
         {icon}
         {label}
       </span>
-      <input
-        type="number"
-        min={min}
-        max={max}
-        value={value}
-        onChange={(e) => set(clampNum(e.target.value, min, max))}
-      />
+      <NumberInput value={value} min={min} max={max} onCommit={set} />
     </label>
   );
 
   const edgeInput = (key: "top" | "right" | "bottom" | "left") => (
     <label className={`mw-edge mw-${key}`}>
-      <input
-        type="number"
+      <NumberInput
+        value={form?.grid.screenMargins[key] ?? 0}
         min={0}
         max={300}
-        value={form?.grid.screenMargins[key] ?? 0}
-        onChange={(e) => patchEdgeMargin(key, clampNum(e.target.value, 0, 300))}
+        onCommit={(n) => patchEdgeMargin(key, n)}
         aria-label={`${key} screen margin`}
         title={`${key} screen margin (px)`}
       />
