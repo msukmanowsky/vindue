@@ -30,7 +30,7 @@ import {
   type MonitorRef,
   type ShortcutDef,
 } from "./shortcuts";
-import { Trash2 } from "lucide-react";
+import { ChevronDown, Settings as SettingsIcon, Trash2, X } from "lucide-react";
 import "./styles.css";
 
 function App() {
@@ -393,11 +393,12 @@ function App() {
     <div className="panel">
       <header>
         <button
-          className="close"
+          className="icon-btn close"
           title="Dismiss (Esc)"
+          aria-label="Dismiss"
           onClick={() => dismissPanel()}
         >
-          ✕
+          <X size={15} strokeWidth={2.25} aria-hidden />
         </button>
         <button
           className="target"
@@ -410,7 +411,7 @@ function App() {
           <span className="name">
             {target ? target.app_name || `pid ${target.pid}` : "no target window"}
           </span>
-          <span className="caret">▾</span>
+          <ChevronDown className="caret" size={12} strokeWidth={2.5} aria-hidden />
         </button>
         {pickerOpen && (
           <div className="app-picker">
@@ -430,11 +431,12 @@ function App() {
           </div>
         )}
         <button
-          className="gear"
+          className="icon-btn gear"
           title="Settings"
+          aria-label="Settings"
           onClick={() => openSettings()}
         >
-          ⚙
+          <SettingsIcon size={15} strokeWidth={2.25} aria-hidden />
         </button>
       </header>
 
