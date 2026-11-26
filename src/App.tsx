@@ -215,7 +215,7 @@ function App() {
       y: monitor.workArea.position.y,
       width: monitor.workArea.size.width,
       height: monitor.workArea.size.height,
-    });
+    }, monitor.scaleFactor);
     return { monitor, rect };
   };
 

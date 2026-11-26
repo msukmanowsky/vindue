@@ -47,7 +47,7 @@ Plain language works:
 > Create a layout: 1 = left half of my Dell, 2 = right half of my Dell,
 > 3 = full screen on the MacBook.
 
-> Make my grid 8 columns by 6 rows with a 16px gap between windows.
+> Make my grid 8 columns by 6 rows with a 16pt gap between windows.
 
 Shortcuts your AI creates live in your config and work from the panel like
 any hand-made shortcut. The server teaches clients its workflow on connect,
@@ -108,7 +108,7 @@ curl -s -X PUT 127.0.0.1:47725/api/v1/shortcuts/Digit3 \
 
 curl -s -X DELETE 127.0.0.1:47725/api/v1/shortcuts/Digit2
 
-# 8×6 grid, 16px gaps (saved shortcuts rescale proportionally)
+# 8×6 grid, 16pt gaps (saved shortcuts rescale proportionally)
 curl -s -X PUT 127.0.0.1:47725/api/v1/config/grid \
   -d '{"rows":6,"cols":8,"windowGap":{"width":16,"height":16}}'
 ```

@@ -18,6 +18,8 @@
   options, one-line help with docs links, and a larger drag-to-edit region
   grid per shortcut
 - Saved shortcut regions are faintly tinted on the panel grid
+- Window gaps and screen margins are now points, so they look the same on
+  every display (they were physical pixels, i.e. half size on Retina)
 - Panel footer hints use keycaps and higher contrast; header uses proper icons
   with keyboard focus rings
 - Dependencies: Tauri 2.12.7, rmcp 3.11, utoipa 6, React 19.3.1, Vite 8.4

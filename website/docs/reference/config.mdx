@@ -46,8 +46,8 @@ hotkey, zero gaps/margins, no shortcuts, API on, launch-at-login off:
 | Field | Meaning |
 |---|---|
 | `grid.rows` / `grid.cols` | Grid dimensions, 1–12 |
-| `grid.windowGap` | Gap between adjacent placed windows (each inset by half) |
-| `grid.screenMargins` | Screen-edge insets (0–300, physical px) |
+| `grid.windowGap` | Gap between adjacent placed windows, in points (each inset by half) — the same on Retina and non-Retina displays |
+| `grid.screenMargins` | Screen-edge insets (0–300, points) |
 | `keybindings.openPanel` | Global panel toggle, parsed by tauri-plugin-global-shortcut (e.g. `Cmd+Shift+Space`, `Ctrl+Alt+D`); `""` = none — the tray icon always opens the panel |
 | `shortcuts.assignment` | What a panel-mode assignment (key + drag) saves: `"pinned"` (default) binds it to the display it was created on; `"relative"` saves no monitor, so it follows the panel at apply time |
 | `shortcuts.keys` | Key code → `{ monitor, selection }`. `monitor: null` = relative to the panel's display; otherwise `{ name, index }` of the display it was assigned on (`name` = [canonical label](../guide/multi-monitor#naming-your-displays)). Easiest created via assignment mode in the panel |

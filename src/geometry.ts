@@ -66,12 +66,24 @@ export function rescaleSelection(
   return { startRow, endRow, startCol, endCol };
 }
 
-export function selectionToRect(sel: Selection, grid: GridConfig, area: Rect): Rect {
+/**
+ * Selection → window rect. `area` and the result are physical pixels; the
+ * grid's windowGap/screenMargins are points, so `scale` (the display's
+ * scaleFactor) converts them — a 16pt gap looks the same on a 1× and a 2×
+ * display instead of halving on Retina.
+ */
+export function selectionToRect(
+  sel: Selection,
+  grid: GridConfig,
+  area: Rect,
+  scale = 1,
+): Rect {
+  const m = grid.screenMargins;
   const inner: Rect = {
-    x: area.x + grid.screenMargins.left,
-    y: area.y + grid.screenMargins.top,
-    width: Math.max(0, area.width - grid.screenMargins.left - grid.screenMargins.right),
-    height: Math.max(0, area.height - grid.screenMargins.top - grid.screenMargins.bottom),
+    x: area.x + m.left * scale,
+    y: area.y + m.top * scale,
+    width: Math.max(0, area.width - (m.left + m.right) * scale),
+    height: Math.max(0, area.height - (m.top + m.bottom) * scale),
   };
 
   const cellWidth = inner.width / grid.cols;
@@ -84,8 +96,8 @@ export function selectionToRect(sel: Selection, grid: GridConfig, area: Rect): R
     height: (sel.endRow - sel.startRow + 1) * cellHeight,
   };
 
-  const insetX = grid.windowGap.width / 2;
-  const insetY = grid.windowGap.height / 2;
+  const insetX = (grid.windowGap.width * scale) / 2;
+  const insetY = (grid.windowGap.height * scale) / 2;
 
   return {
     x: raw.x + insetX,

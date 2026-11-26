@@ -82,7 +82,12 @@ describe("fixtures/rescale-cases.json", () => {
 describe("fixtures/rect-cases.json", () => {
   const { cases } = read("rect-cases.json");
   it.each(cases.map((c) => [c.name as string, c] as const))("%s", (_name, c) => {
-    const rect = selectionToRect(asSel(c.sel), c.grid as GridConfig, asRect(c.area));
+    const rect = selectionToRect(
+      asSel(c.sel),
+      c.grid as GridConfig,
+      asRect(c.area),
+      typeof c.scale === "number" ? c.scale : 1,
+    );
     const expectRect = asRect(c.expect);
     expect(rect.x).toBeCloseTo(expectRect.x, 6);
     expect(rect.y).toBeCloseTo(expectRect.y, 6);

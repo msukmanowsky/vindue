@@ -57,7 +57,7 @@
     "name": "list_shortcuts"
   },
   {
-    "description": "Update the grid: rows/cols (1-12), windowGap and screenMargins (px 0-300). Only the fields passed change. Stored shortcuts that no longer fit are rescaled proportionally, and open panel/Settings views refresh.",
+    "description": "Update the grid: rows/cols (1-12), windowGap and screenMargins (points, 0-300). Only the fields passed change. Stored shortcuts that no longer fit are rescaled proportionally, and open panel/Settings views refresh.",
     "inputSchema": {
       "$defs": {
         "GapParams": {

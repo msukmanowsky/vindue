@@ -744,7 +744,7 @@ export default function Settings() {
         max={300}
         onCommit={(n) => patchEdgeMargin(key, n)}
         aria-label={`${key} screen margin`}
-        title={`${key} screen margin (px)`}
+        title={`${key} screen margin (pt)`}
       />
     </label>
   );
@@ -881,7 +881,7 @@ export default function Settings() {
                       <Columns3 size={15} aria-hidden />
                     ))}
                   </div>
-                  <span className="group-label">Window gap (px)</span>
+                  <span className="group-label">Window gap (pt)</span>
                   <div className="row">
                     {numField("Horizontal", form.grid.windowGap.width, 0, 300, (n) =>
                       patchGap("width", n),
@@ -894,7 +894,7 @@ export default function Settings() {
                       <GalleryVertical size={15} aria-hidden />
                     ))}
                   </div>
-                  <span className="group-label">Screen margins (px)</span>
+                  <span className="group-label">Screen margins (pt)</span>
                   <div className="margin-widget">
                     {edgeInput("top")}
                     {edgeInput("left")}

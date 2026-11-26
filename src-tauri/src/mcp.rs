@@ -297,7 +297,7 @@ impl VindueMcp {
 
     #[tool(
         name = "set_grid",
-        description = "Update the grid: rows/cols (1-12), windowGap and screenMargins (px \
+        description = "Update the grid: rows/cols (1-12), windowGap and screenMargins (points, \
                        0-300). Only the fields passed change. Stored shortcuts that no longer \
                        fit are rescaled proportionally, and open panel/Settings views refresh."
     )]

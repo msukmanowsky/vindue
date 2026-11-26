@@ -452,15 +452,16 @@ pub fn rescale_selection(sel: Selection, from: (i64, i64), to: (i64, i64)) -> Se
     }
 }
 
-/// Port of selectionToRect (src/geometry.ts). Physical pixels throughout.
-pub fn selection_to_rect(sel: Selection, grid: &GridCfg, area: Rect) -> Rect {
+/// Port of selectionToRect (src/geometry.ts). `area` and the result are
+/// physical pixels; gaps/margins are points, converted by `scale` (the
+/// display's scale factor).
+pub fn selection_to_rect(sel: Selection, grid: &GridCfg, area: Rect, scale: f64) -> Rect {
+    let m = &grid.screen_margins;
     let inner = Rect {
-        x: area.x + grid.screen_margins.left as f64,
-        y: area.y + grid.screen_margins.top as f64,
-        width: (area.width - grid.screen_margins.left as f64 - grid.screen_margins.right as f64)
-            .max(0.0),
-        height: (area.height - grid.screen_margins.top as f64 - grid.screen_margins.bottom as f64)
-            .max(0.0),
+        x: area.x + m.left as f64 * scale,
+        y: area.y + m.top as f64 * scale,
+        width: (area.width - (m.left + m.right) as f64 * scale).max(0.0),
+        height: (area.height - (m.top + m.bottom) as f64 * scale).max(0.0),
     };
     let cell_w = inner.width / grid.cols as f64;
     let cell_h = inner.height / grid.rows as f64;
@@ -470,8 +471,8 @@ pub fn selection_to_rect(sel: Selection, grid: &GridCfg, area: Rect) -> Rect {
         width: (sel.end_col - sel.start_col + 1) as f64 * cell_w,
         height: (sel.end_row - sel.start_row + 1) as f64 * cell_h,
     };
-    let inset_x = grid.window_gap.width as f64 / 2.0;
-    let inset_y = grid.window_gap.height as f64 / 2.0;
+    let inset_x = grid.window_gap.width as f64 * scale / 2.0;
+    let inset_y = grid.window_gap.height as f64 * scale / 2.0;
     Rect {
         x: raw.x + inset_x,
         y: raw.y + inset_y,
@@ -804,7 +805,13 @@ mod tests {
     fn rect_fixtures_pinned() {
         for case in fixture_cases(include_str!("../../fixtures/rect-cases.json")) {
             let grid: GridCfg = serde_json::from_value(case["grid"].clone()).unwrap();
-            let got = selection_to_rect(sel_from(&case["sel"]), &grid, rect_from(&case["area"]));
+            let scale = case["scale"].as_f64().unwrap_or(1.0);
+            let got = selection_to_rect(
+                sel_from(&case["sel"]),
+                &grid,
+                rect_from(&case["area"]),
+                scale,
+            );
             let want = rect_from(&case["expect"]);
             let name = case["name"].as_str().unwrap();
             for (g, w) in [

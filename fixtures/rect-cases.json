@@ -1,5 +1,5 @@
 {
-  "comment": "Golden vectors for selectionToRect parity: TS (src/geometry.ts) and Rust selection_to_rect (src-tauri/src/config.rs). Physical pixels; integer-exact values only, so both suites can compare with a tight epsilon.",
+  "comment": "Golden vectors for selectionToRect parity: TS (src/geometry.ts) and Rust selection_to_rect (src-tauri/src/config.rs). area/expect are physical pixels; grid windowGap/screenMargins are points, multiplied by the display's scale (optional per case, default 1). Integer-exact values only, so both suites can compare with a tight epsilon.",
   "cases": [
     {
       "name": "full grid with margins and gap",
@@ -42,6 +42,22 @@
       "area": { "x": 0, "y": 0, "width": 2560, "height": 1600 },
       "sel": { "startRow": 0, "endRow": 0, "startCol": 0, "endCol": 0 },
       "expect": { "x": 4, "y": 4, "width": 632, "height": 392 }
+    },
+    {
+      "name": "retina: margins and gap scale by 2",
+      "grid": { "rows": 6, "cols": 6, "windowGap": { "width": 10, "height": 10 }, "screenMargins": { "top": 10, "right": 10, "bottom": 10, "left": 10 } },
+      "area": { "x": 0, "y": 0, "width": 2560, "height": 1600 },
+      "scale": 2,
+      "sel": { "startRow": 0, "endRow": 5, "startCol": 0, "endCol": 5 },
+      "expect": { "x": 30, "y": 30, "width": 2500, "height": 1540 }
+    },
+    {
+      "name": "retina secondary display: right half with an 8pt gap",
+      "grid": { "rows": 6, "cols": 6, "windowGap": { "width": 8, "height": 8 }, "screenMargins": { "top": 0, "right": 0, "bottom": 0, "left": 0 } },
+      "area": { "x": -2940, "y": 66, "width": 2940, "height": 1848 },
+      "scale": 2,
+      "sel": { "startRow": 0, "endRow": 5, "startCol": 3, "endCol": 5 },
+      "expect": { "x": -1462, "y": 74, "width": 1454, "height": 1832 }
     }
   ]
 }

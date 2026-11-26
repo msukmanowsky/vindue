@@ -526,7 +526,7 @@ pub fn tile(app: &tauri::AppHandle, req: TileReq) -> Result<Value, String> {
             width: m.work_w as f64,
             height: m.work_h as f64,
         };
-        let rect = config::selection_to_rect(sel, &cfg.grid, area);
+        let rect = config::selection_to_rect(sel, &cfg.grid, area, m.scale);
         crate::ax::set_window_bounds(
             target.pid,
             rect.x / m.scale,
@@ -696,7 +696,7 @@ async fn h_get_shortcuts(State(app): State<tauri::AppHandle>) -> Response {
     tag = "config",
     operation_id = "putGrid",
     summary = "Update grid",
-    request_body(content = Object, description = "Merge-patch: any subset of rows/cols (1-12), windowGap {width,height}, screenMargins {top,right,bottom,left} (px 0-300). Stored shortcuts rescale proportionally."),
+    request_body(content = Object, description = "Merge-patch: any subset of rows/cols (1-12), windowGap {width,height}, screenMargins {top,right,bottom,left} (points, 0-300). Stored shortcuts rescale proportionally."),
     responses(
         (status = 200, description = "The full config after the change", body = Object),
         (status = 400, description = "validation failed (shape or ranges)", body = ErrorBody),
