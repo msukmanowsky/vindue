@@ -29,7 +29,8 @@ module is Tauri framework or official plugins:
 | Grid UI, drag selection, chips, settings sidebar + config.json view | React (one bundle, routed by window label) |
 | Selection → rect math | pure TS (`src/geometry.ts`) + Rust port (`config.rs`), fixture-pinned |
 | Shortcut keys/colors/monitor resolution | pure TS (`src/shortcuts.ts`) + Rust port, fixture-pinned |
-| Config schema enforcement | Yup (`src/configSchema.ts`) + hand-rolled Rust twin (`config.rs`), fixture-pinned |
+| Config schema (single source) | Rust config structs (`config.rs`) → JSON Schema via `schemars` (generated into `src/generated/` + `vindue.app/config.schema.json`, CI drift-gated) → Rust validation via `jsonschema`, TS validation via `z.fromJSONSchema`, TS types via `FromSchema`; two cross-field rules hand-mirrored, fixture-pinned |
+| config.json editor | CodeMirror 6, lazy-loaded: JSON highlighting, schema-located lint underlines, schema-driven autocomplete |
 | Loopback control API (REST `/api/v1`) | `axum` bound to 127.0.0.1 (`api.rs`) — Host allowlist + browser-request guard, test-pinned |
 | MCP endpoint (`/mcp`) | official MCP Rust SDK (`rmcp`) streamable-HTTP service nested in the same axum router (`mcp.rs`) |
 | **Custom native glue** | `src-tauri/src/ax.rs`: AX permission check, frontmost-window snapshot + bounds via `CGWindowListCopyWindowInfo`, resize/move via `AXUIElement`, localized display names + app icons via AppKit |

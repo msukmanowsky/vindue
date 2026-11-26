@@ -9,7 +9,12 @@
   its size
 - Native glass panels — Liquid Glass on macOS 26+, HUD vibrancy before that
 - config.json editor with JSON syntax highlighting, auto-indent, bracket
-  matching and ⌘S to apply (CodeMirror 6, loaded only when opened)
+  matching and ⌘S to apply (CodeMirror 6, loaded only when opened); it
+  underlines schema problems on the exact key or value and autocompletes
+  keys, values and shortcut key codes from the schema
+- Published JSON Schema for config.json (`vindue.app/config.schema.json`),
+  linked via `$schema` so VS Code and other editors validate and autocomplete
+  the file too
 - Copy-ready MCP setup (endpoint, `claude mcp add`, `mcpServers` JSON) in
   Settings → API & MCP
 
@@ -24,6 +29,9 @@
   every display (they were physical pixels, i.e. half size on Retina)
 - Panel footer hints use keycaps and higher contrast; header uses proper icons
   with keyboard focus rings
+- config.json's shape now has one definition — the Rust config structs —
+  from which the JSON Schema, both validators and the TypeScript types are
+  generated (Yup replaced by Zod)
 - Dependencies: Tauri 2.12.7, rmcp 3.11, utoipa 6, React 19.3.1, Vite 8.4
 
 ## [0.1.0] - 2026-09-25

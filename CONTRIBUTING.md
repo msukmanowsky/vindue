@@ -94,6 +94,8 @@ failing fixture test by editing only one side.
 |---|---|
 | Panel UI (drag-to-select grid) | `src/App.tsx`, `src/geometry.ts` |
 | Settings window (schema-validated forms) | `src/Settings.tsx`, `src/configSchema.ts` |
+| config.json shape (single source → generated schema) | `src-tauri/src/config.rs` → `src/generated/configSchema.ts`, `website/static/config.schema.json` (`npm run docs:gen`) |
+| config.json editor (highlighting, lint, autocomplete) | `src/JsonEditor.tsx`, `src/configEditorSchema.ts` |
 | Config persistence | `src/store.ts`, `src-tauri/src/config.rs` (Rust seed/validation/pure ports) |
 | Shortcuts + global hotkey | `src/shortcuts.ts`, `src/HotkeyInput.tsx`, `src/bindings.ts` |
 | Native macOS glue (AX, displays, strips) | `src-tauri/src/ax.rs`, `src-tauri/src/lib.rs` |

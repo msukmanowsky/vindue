@@ -11,10 +11,11 @@ description: The config.json file — location, shape, and every field.
 Edit it in the [Settings window](../guide/settings) — all changes apply immediately
 (the panel live-reloads on save; hotkey changes re-register live too) — or by
 hand. Top-level keys mirror the Settings UI sections 1:1. Defaults are no
-hotkey, zero gaps/margins, no shortcuts, API on, launch-at-login off:
+hotkey, zero gaps/margins, no shortcuts, API on, launch-at-login on:
 
 ```json
 {
+  "$schema": "https://vindue.app/config.schema.json",
   "version": 1,
   "grid": {
     "rows": 6,
@@ -45,6 +46,7 @@ hotkey, zero gaps/margins, no shortcuts, API on, launch-at-login off:
 
 | Field | Meaning |
 |---|---|
+| `$schema` | Link to the published [JSON Schema](https://vindue.app/config.schema.json) — see [Editor support](#editor-support). Vindue writes it; safe to leave alone |
 | `grid.rows` / `grid.cols` | Grid dimensions, 1–12 |
 | `grid.windowGap` | Gap between adjacent placed windows, in points (each inset by half) — the same on Retina and non-Retina displays |
 | `grid.screenMargins` | Screen-edge insets (0–300, points) |
@@ -58,6 +60,15 @@ hotkey, zero gaps/margins, no shortcuts, API on, launch-at-login off:
 Key codes are `KeyboardEvent.code` values (physical positions): `Digit1`,
 `Backquote`, `Minus`, `Semicolon`, … — layout-independent.
 
+## Editor support
+
+The schema at [`vindue.app/config.schema.json`](https://vindue.app/config.schema.json)
+describes every field, range and allowed value. Because `config.json` carries
+it as `$schema`, editors that understand JSON Schema (VS Code included, no
+setup) underline mistakes and autocomplete keys and values with their
+descriptions. The Settings window's config.json view does the same, with the
+exact checks Apply runs.
+
 ## Versioning
 
 `version` is the schema revision. On a version/shape mismatch the config is
@@ -69,7 +80,9 @@ Sections added after a release (like `general`, which arrived post-0.1.0) are
 treated as its defaults, and the next Settings save writes it back. Upgrades
 never reseed your settings for an addition.
 
-The Rust seed/validation core and the TypeScript defaults are pinned to this
-exact shape from both directions by tests — see the fixture-parity rule in
+There is one definition of this shape: the config structs in
+`src-tauri/src/config.rs`. The JSON Schema is generated from them, and both
+validators (Rust, and Zod on the TypeScript side) plus the TypeScript types
+derive from that schema — see the fixture-parity rule in
 [CONTRIBUTING.md](https://github.com/msukmanowsky/vindue/blob/main/CONTRIBUTING.md)
 before changing anything here.
