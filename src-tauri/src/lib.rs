@@ -1035,11 +1035,19 @@ pub fn run() {
             // extra panels (one per display) are created lazily on activation.
             let _ = ensure_panel(app.handle(), &format!("{PANEL_PREFIX}0"));
 
+            // A hotkey that won't parse or register (hand-edited config, a
+            // combo another app grabbed) must not abort launch — an error
+            // here panics run() and the app never appears. Log it and carry
+            // on; the tray icon always opens the panel.
             if !hotkey.is_empty() {
-                let shortcut: Shortcut = hotkey
-                    .parse()
-                    .map_err(|e| format!("Invalid hotkey \"{hotkey}\" in config: {e:?}"))?;
-                app.global_shortcut().register(shortcut)?;
+                match hotkey.parse::<Shortcut>() {
+                    Ok(shortcut) => {
+                        if let Err(e) = app.global_shortcut().register(shortcut) {
+                            log::error!("could not register hotkey \"{hotkey}\" at launch: {e}");
+                        }
+                    }
+                    Err(e) => log::error!("invalid hotkey \"{hotkey}\" in config: {e:?}"),
+                }
             }
 
             // Bring up the loopback HTTP/MCP server per the stored api config
