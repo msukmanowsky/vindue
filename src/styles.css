@@ -637,6 +637,16 @@ html.glass .kbd {
   line-height: 1.45;
 }
 
+.doc-link {
+  color: #6ea0ff;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.doc-link:hover {
+  text-decoration: underline;
+}
+
 .section-body {
   display: flex;
   flex-direction: column;

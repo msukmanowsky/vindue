@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { ValidationError } from "yup";
 import { availableMonitors, type Monitor } from "@tauri-apps/api/window";
 import { appConfigDir, homeDir } from "@tauri-apps/api/path";
-import { openPath } from "@tauri-apps/plugin-opener";
+import { openPath, openUrl } from "@tauri-apps/plugin-opener";
 import { Columns3, GalleryHorizontal, GalleryVertical, Monitor as MonitorIcon, Rows3 } from "lucide-react";
 import { validateConfig } from "./configSchema";
 import {
@@ -68,6 +68,24 @@ function sortDeep(v: unknown): unknown {
 
 function canonical(v: unknown): string {
   return JSON.stringify(sortDeep(v));
+}
+
+/** "Learn more" link into the docs site (opener scope: https://vindue.app/*). */
+function DocLink({ path }: { path: string }) {
+  return (
+    <a
+      className="doc-link"
+      href={`https://vindue.app${path}`}
+      onClick={(e) => {
+        e.preventDefault();
+        openUrl(`https://vindue.app${path}`).catch((err) =>
+          console.error("openUrl failed:", err),
+        );
+      }}
+    >
+      Learn more
+    </a>
+  );
 }
 
 /** A labelled macOS-style switch row (a checkbox with role="switch"). */
@@ -670,9 +688,7 @@ export default function Settings() {
             <div className="section-head">
               <h2>General</h2>
               <p className="hint">
-                Startup behavior. Launching at login registers Vindue as a
-                background item — macOS lists it under System Settings →
-                General → Login Items.
+                How Vindue starts up. <DocLink path="/docs/guide/settings" />
               </p>
             </div>
             <div className="section-body">
@@ -690,10 +706,7 @@ export default function Settings() {
             <div className="section-head">
               <h2>Grid</h2>
               <p className="hint">
-                Rows and columns the panel divides each display into.
-                Resizing remaps your saved shortcuts proportionally, so
-                "left half" stays the left half. The panel mirrors each
-                display's aspect ratio; changes apply immediately.
+                How the panel divides each display. Saved shortcuts rescale with it. <DocLink path="/docs/guide/settings" />
               </p>
             </div>
             <div className="section-body">
@@ -737,11 +750,7 @@ export default function Settings() {
             <div className="section-head">
               <h2>Keybindings</h2>
               <p className="hint">
-                The global hotkey toggles the panel. Click the field, then
-                press a key combination to record it — at least one modifier
-                is required. It re-registers as soon as you record it; conflicts are
-                detected best-effort, since macOS does not report all of
-                them.
+                The global hotkey that opens the panel. <DocLink path="/docs/guide/settings" />
               </p>
             </div>
             <div className="section-body">
@@ -773,9 +782,7 @@ export default function Settings() {
             <div className="section-head">
               <h2>Shortcuts</h2>
               <p className="hint">
-                Assignable keys (digits and ` − = [ ] \ ; ' , . /) save grid
-                regions. Press an assignable key while the panel is open to
-                save its dragged region, or use Add below.
+                Keys that apply saved regions while the panel is open. <DocLink path="/docs/guide/shortcuts" />
               </p>
             </div>
             <div className="section-body">
@@ -858,9 +865,7 @@ export default function Settings() {
             <div className="section-head">
               <h2>API</h2>
               <p className="hint">
-                Local control API for scripts (REST at /api/v1) and AI
-                clients (MCP at /mcp). Listens on 127.0.0.1 only;
-                browser-originated requests are rejected.
+                Local control for scripts and AI clients, on 127.0.0.1 only. <DocLink path="/docs/guide/automating" />
               </p>
             </div>
             <div className="section-body">

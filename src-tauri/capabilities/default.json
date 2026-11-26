@@ -17,6 +17,10 @@
     {
       "identifier": "opener:allow-open-path",
       "allow": [{ "path": "$APPDATA/config.json" }]
+    },
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [{ "url": "https://vindue.app/*" }]
     }
   ]
 }
