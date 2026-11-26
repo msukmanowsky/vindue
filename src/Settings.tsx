@@ -70,6 +70,30 @@ function canonical(v: unknown): string {
   return JSON.stringify(sortDeep(v));
 }
 
+/** A labelled macOS-style switch row (a checkbox with role="switch"). */
+function Toggle({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (v: boolean) => void;
+}) {
+  return (
+    <label className="toggle-row">
+      <span>{label}</span>
+      <input
+        type="checkbox"
+        role="switch"
+        className="switch"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+      />
+    </label>
+  );
+}
+
 export default function Settings() {
   const [view, setView] = useState<"form" | "json">("form");
   const [version, setVersion] = useState(1);
@@ -652,18 +676,11 @@ export default function Settings() {
               </p>
             </div>
             <div className="section-body">
-              <div className="row">
-                <label className="field">
-                  <span>Launch Vindue at login</span>
-                  <input
-                    type="checkbox"
-                    checked={form.general.autostart}
-                    onChange={(e) =>
-                      patch({ general: { autostart: e.target.checked } })
-                    }
-                  />
-                </label>
-              </div>
+              <Toggle
+                label="Launch Vindue at login"
+                checked={form.general.autostart}
+                onChange={(v) => patch({ general: { autostart: v } })}
+              />
             </div>
           </section>
 
@@ -847,17 +864,12 @@ export default function Settings() {
               </p>
             </div>
             <div className="section-body">
+              <Toggle
+                label="Enable the local API and MCP server"
+                checked={form.api.enabled}
+                onChange={(v) => patch({ api: { ...form.api, enabled: v } })}
+              />
               <div className="row">
-                <label className="field">
-                  <span>Enabled</span>
-                  <input
-                    type="checkbox"
-                    checked={form.api.enabled}
-                    onChange={(e) =>
-                      patch({ api: { ...form.api, enabled: e.target.checked } })
-                    }
-                  />
-                </label>
                 {numField("Port", form.api.port, 1024, 65535, (n) =>
                   patch({ api: { ...form.api, port: n } }),
                 )}
