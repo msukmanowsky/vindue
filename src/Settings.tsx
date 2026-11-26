@@ -1,10 +1,12 @@
 // Settings window: a form view (default) plus a raw-JSON view of config.json,
-// both validated against the same Yup schema on save. External edits to the
-// file are picked up automatically (file-stamp poll + store reload), so there
-// is no Reload button.
+// both validated against the same Yup schema. The form autosaves (debounced)
+// like a native macOS settings window; the JSON view applies explicitly,
+// since half-typed JSON is never valid. External edits to the file are
+// picked up automatically (file-stamp poll + store reload), so there is no
+// Reload button.
 import { useEffect, useRef, useState } from "react";
 import { ValidationError } from "yup";
-import { availableMonitors, getCurrentWindow, type Monitor } from "@tauri-apps/api/window";
+import { availableMonitors, type Monitor } from "@tauri-apps/api/window";
 import { appConfigDir, homeDir } from "@tauri-apps/api/path";
 import { openPath } from "@tauri-apps/plugin-opener";
 import { Columns3, GalleryHorizontal, GalleryVertical, Monitor as MonitorIcon, Rows3 } from "lucide-react";
@@ -369,9 +371,30 @@ export default function Settings() {
     setForm(toConfig(valid));
     setText(JSON.stringify(valid, null, 2));
     setSavedHotkey((valid.keybindings as { openPanel: string }).openPanel);
-    // Changes apply immediately — a successful save closes the window.
-    await getCurrentWindow().close();
+    flashStatus(view === "json" ? "Applied" : "Saved");
   };
+
+  // Brief confirmation that an autosave/apply landed.
+  const statusTimer = useRef<number | undefined>(undefined);
+  const flashStatus = (msg: string) => {
+    setStatus(msg);
+    window.clearTimeout(statusTimer.current);
+    statusTimer.current = window.setTimeout(() => setStatus(null), 1600);
+  };
+
+  // Autosave: any form edit commits ~half a second after the last change
+  // (debounced so typing a port or dragging a mini-grid isn't a write per
+  // keystroke). Paused while a key is being picked or a region dragged, and
+  // a no-op when the form already matches what's on disk.
+  useEffect(() => {
+    if (view !== "form" || !form || picking || drag) return;
+    if (canonical({ version, ...form }) === savedCanonRef.current) return;
+    const t = window.setTimeout(() => {
+      save().catch((e) => console.error("autosave failed:", e));
+    }, 500);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form, view, picking, drag]);
 
   const discardEdits = async () => {
     await refreshFromDisk();
@@ -699,7 +722,7 @@ export default function Settings() {
               <p className="hint">
                 The global hotkey toggles the panel. Click the field, then
                 press a key combination to record it — at least one modifier
-                is required. It re-registers live on Save; conflicts are
+                is required. It re-registers as soon as you record it; conflicts are
                 detected best-effort, since macOS does not report all of
                 them.
               </p>
@@ -855,7 +878,7 @@ export default function Settings() {
                   {apiStatus.running
                     ? `Listening on port ${apiStatus.boundPort}.`
                     : form.api.enabled
-                      ? "Not running — Save applies changes."
+                      ? "Not running."
                       : "Disabled."}
                 </p>
               )}
@@ -873,18 +896,22 @@ export default function Settings() {
       )}
       {conflict && (
         <div className="status warn">
-          config.json changed on disk — Save will overwrite it, or discard your
-          edits.
+          config.json changed on disk while you were editing — your next change
+          overwrites it, or discard your edits.
         </div>
       )}
       {status && !conflict && <div className="status">{status}</div>}
 
-      <footer>
-        {conflict && <button onClick={discardEdits}>Discard edits</button>}
-        <button className="primary" onClick={save}>
-          Save
-        </button>
-      </footer>
+      {(view === "json" || conflict) && (
+        <footer>
+          {conflict && <button onClick={discardEdits}>Discard edits</button>}
+          {view === "json" && (
+            <button className="primary" onClick={save}>
+              Apply
+            </button>
+          )}
+        </footer>
+      )}
     </div>
   );
 }
