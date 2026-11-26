@@ -555,12 +555,20 @@ export default function Settings() {
     try {
       await commitConfig(valid);
     } catch (err) {
-      // The store was written and panels refreshed; only the hotkey swap
-      // failed (conflict) — the previous hotkey remains registered.
-      savedCanonRef.current = canonical(valid);
+      // Only the hotkey swap failed (conflict): everything else was saved
+      // and applied, and the Rust side put the previous hotkey back in
+      // config.json — mirror that so the form and the file agree.
+      const kept = {
+        ...valid,
+        keybindings: {
+          ...(valid.keybindings as Record<string, unknown>),
+          openPanel: savedHotkey ?? "",
+        },
+      };
+      savedCanonRef.current = canonical(kept);
       diskGridRef.current = valid.grid as { rows: number; cols: number };
       setConflict(false);
-      adoptSaved(valid, sentCanon);
+      adoptSaved(kept, sentCanon);
       setErrors([
         String(err),
         "All other settings were saved; the previous hotkey remains active.",

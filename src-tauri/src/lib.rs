@@ -396,7 +396,8 @@ fn commit_config_inner(
     }
     config::validate_config(&config_value).map_err(|errs| errs.join("; "))?;
     // Snapshot the pieces we need to diff before overwriting.
-    let old_hotkey = store.get("keybindings").and_then(|v| {
+    let old_keybindings = store.get("keybindings");
+    let old_hotkey = old_keybindings.as_ref().and_then(|v| {
         v.get("openPanel")
             .and_then(|x| x.as_str())
             .map(String::from)
@@ -421,8 +422,23 @@ fn commit_config_inner(
         .as_str()
         .unwrap_or("")
         .to_string();
+    // A hotkey that won't register must not abort the rest of the commit
+    // (the store is already written — skipping the API/autostart steps left
+    // them stored-but-unapplied). Put the previous hotkey back in the store
+    // so config.json matches what's actually registered, finish applying,
+    // then report the failure.
+    let mut hotkey_err = None;
     if old_hotkey.as_deref() != Some(new_hotkey.as_str()) {
-        swap_hotkey(app, &new_hotkey, old_hotkey.as_deref())?;
+        if let Err(e) = swap_hotkey(app, &new_hotkey, old_hotkey.as_deref()) {
+            if let Some(prev) = old_keybindings {
+                store.set("keybindings", prev);
+                if let Err(se) = store.save() {
+                    log::error!("could not restore the previous hotkey in config: {se}");
+                }
+                let _ = app.emit("config-saved", ());
+            }
+            hotkey_err = Some(e);
+        }
     }
 
     let new_api = serde_json::from_value::<config::ApiCfg>(config_value["api"].clone()).ok();
@@ -440,7 +456,7 @@ fn commit_config_inner(
             apply_autostart(app, new_general.autostart);
         }
     }
-    Ok(())
+    hotkey_err.map_or(Ok(()), Err)
 }
 
 /// Temporarily enable/disable the global hotkey. Settings disables it while
