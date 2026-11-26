@@ -59,22 +59,22 @@
           "app": {
             "oneOf": [
               {
-                "type": "null"
-              },
-              {
                 "$ref": "#/components/schemas/TileAppRef",
                 "description": "Target app: pid number or name (exact, else substring, case-insensitive);\nomitted = frontmost window."
+              },
+              {
+                "type": "null"
               }
             ]
           },
           "cells": {
             "oneOf": [
               {
-                "type": "null"
-              },
-              {
                 "$ref": "#/components/schemas/Selection",
                 "description": "Explicit cells: { startRow, endRow, startCol, endCol }."
+              },
+              {
+                "type": "null"
               }
             ]
           },
