@@ -542,9 +542,76 @@ html.glass .kbd {
 .settings {
   height: 100%;
   display: flex;
+}
+
+/* Sidebar: one entry per section, raw config.json pinned to the bottom. */
+.sidebar {
+  flex: none;
+  width: 168px;
+  display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 14px;
+  gap: 2px;
+  padding: 14px 10px;
+  background: #17171c;
+  border-right: 1px solid var(--cell);
+}
+
+.sidebar button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  background: none;
+  border: none;
+  color: var(--text-soft);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  padding: 6px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  outline: none;
+}
+
+.sidebar button svg {
+  color: var(--text-dim);
+  flex: none;
+}
+
+.sidebar button:hover {
+  background: var(--cell);
+  color: var(--text);
+}
+
+.sidebar button.on {
+  background: var(--sel);
+  color: #fff;
+}
+
+.sidebar button.on svg {
+  color: #fff;
+}
+
+.sidebar button:focus-visible {
+  box-shadow: 0 0 0 2px rgba(52, 120, 246, 0.6);
+}
+
+.sidebar button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.sidebar-spacer {
+  flex: 1;
+}
+
+.pane {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 20px;
 }
 
 .settings header {
@@ -555,35 +622,8 @@ html.glass .kbd {
 }
 
 .settings h1 {
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 600;
-}
-
-.segmented {
-  margin-left: auto;
-  display: flex;
-  border: 1px solid var(--cell);
-  border-radius: 6px;
-  overflow: hidden;
-}
-
-.segmented button {
-  background: none;
-  border: none;
-  color: var(--text-dim);
-  padding: 4px 12px;
-  font-size: 11px;
-  cursor: pointer;
-}
-
-.segmented button.on {
-  background: var(--sel);
-  color: #fff;
-}
-
-.segmented button:disabled {
-  opacity: 0.4;
-  cursor: default;
 }
 
 .settings textarea {
@@ -619,12 +659,11 @@ html.glass .kbd {
   padding-right: 4px;
 }
 
-/* Per-section two-column layout: narrow head (title + description) left,
-   form elements right. */
+/* One section per pane: a one-line description above its controls. */
 .settings-section {
-  display: grid;
-  grid-template-columns: 180px 1fr;
-  gap: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 
 .section-head {
@@ -652,11 +691,6 @@ html.glass .kbd {
   flex-direction: column;
   gap: 10px;
   min-width: 0;
-}
-
-.settings .divider {
-  border: none;
-  border-top: 1px solid var(--cell);
 }
 
 .group-label {

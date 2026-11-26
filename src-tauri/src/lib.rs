@@ -840,8 +840,8 @@ fn open_settings_window(app: &tauri::AppHandle) {
                 WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("index.html".into()))
                     .title("Settings")
                     .theme(Some(tauri::Theme::Dark))
-                    .inner_size(640.0, 700.0)
-                    .min_inner_size(480.0, 420.0)
+                    .inner_size(700.0, 560.0)
+                    .min_inner_size(580.0, 420.0)
                     .build();
             match built {
                 Ok(w) => w,

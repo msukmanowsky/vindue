@@ -9,7 +9,19 @@ import { ValidationError } from "yup";
 import { availableMonitors, type Monitor } from "@tauri-apps/api/window";
 import { appConfigDir, homeDir } from "@tauri-apps/api/path";
 import { openPath, openUrl } from "@tauri-apps/plugin-opener";
-import { Columns3, GalleryHorizontal, GalleryVertical, Monitor as MonitorIcon, Rows3 } from "lucide-react";
+import {
+  Columns3,
+  FileJson,
+  GalleryHorizontal,
+  GalleryVertical,
+  Grid3x3,
+  Keyboard,
+  Monitor as MonitorIcon,
+  Plug,
+  Rows3,
+  Settings2,
+  SquareDashedMousePointer,
+} from "lucide-react";
 import { validateConfig } from "./configSchema";
 import {
   DEFAULT_CONFIG,
@@ -69,6 +81,16 @@ function sortDeep(v: unknown): unknown {
 function canonical(v: unknown): string {
   return JSON.stringify(sortDeep(v));
 }
+
+const SECTIONS = [
+  { id: "general", label: "General", icon: Settings2 },
+  { id: "grid", label: "Grid", icon: Grid3x3 },
+  { id: "keybindings", label: "Hotkey", icon: Keyboard },
+  { id: "shortcuts", label: "Shortcuts", icon: SquareDashedMousePointer },
+  { id: "api", label: "API & MCP", icon: Plug },
+] as const;
+
+type SectionId = (typeof SECTIONS)[number]["id"];
 
 /** "Learn more" link into the docs site (opener scope: https://vindue.app/*). */
 function DocLink({ path }: { path: string }) {
@@ -147,6 +169,7 @@ function Toggle({
 
 export default function Settings() {
   const [view, setView] = useState<"form" | "json">("form");
+  const [section, setSection] = useState<SectionId>("general");
   const [version, setVersion] = useState(1);
   const [form, setForm] = useState<AppConfig | null>(null);
   const [text, setText] = useState("");
@@ -344,26 +367,34 @@ export default function Settings() {
     setView("json");
   };
 
-  const switchForm = async () => {
-    if (view === "form") return;
+  /** Leave the JSON view for the form; false (+ errors) if the text is invalid. */
+  const switchForm = async (): Promise<boolean> => {
+    if (view === "form") return true;
     let parsed: unknown;
     try {
       parsed = JSON.parse(text);
     } catch (e) {
       setErrors([`Invalid JSON: ${String(e)}`]);
-      return;
+      return false;
     }
     let valid: Record<string, unknown>;
     try {
       valid = await validateConfig(parsed);
     } catch (e) {
       setErrors(e instanceof ValidationError ? e.errors.map(String) : [String(e)]);
-      return;
+      return false;
     }
     setErrors([]);
     setVersion(typeof valid.version === "number" ? valid.version : version);
     setForm(toConfig(valid));
     setView("form");
+    return true;
+  };
+
+  const selectSection = async (id: SectionId) => {
+    if (view === "json" && !(await switchForm())) return;
+    setPicking(false);
+    setSection(id);
   };
 
   const save = async () => {
@@ -670,291 +701,301 @@ export default function Settings() {
 
   return (
     <div className="settings">
-      <header>
-        <h1>Settings</h1>
-        <div className="segmented">
+      <nav className="sidebar" aria-label="Settings sections">
+        {SECTIONS.map((sec) => (
           <button
-            className={view === "form" ? "on" : ""}
-            onClick={switchForm}
-            disabled={form == null && view === "json"}
+            key={sec.id}
+            className={view === "form" && section === sec.id ? "on" : ""}
+            onClick={() => selectSection(sec.id)}
+            disabled={form == null}
           >
-            Form
+            <sec.icon size={15} aria-hidden />
+            {sec.label}
           </button>
-          <button className={view === "json" ? "on" : ""} onClick={switchJson}>
-            JSON
-          </button>
-        </div>
-      </header>
+        ))}
+        <div className="sidebar-spacer" />
+        <button className={view === "json" ? "on" : ""} onClick={switchJson}>
+          <FileJson size={15} aria-hidden />
+          config.json
+        </button>
+      </nav>
 
-      {view === "json" && (
-        <>
-          <div className="config-path">
-            <code title={pathAbs ?? undefined}>{pathDisplay ?? "…"}</code>
-            <button className="copy" onClick={copyPath}>
-              {copied ? "Copied" : "Copy"}
-            </button>
-            <button className="copy" onClick={openInEditor} disabled={!pathAbs}>
-              Open
-            </button>
-          </div>
-          <textarea
-            spellCheck={false}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-          />
-        </>
-      )}
+      <main className="pane">
+        <header>
+          <h1>
+            {view === "json"
+              ? "config.json"
+              : SECTIONS.find((x) => x.id === section)?.label}
+          </h1>
+        </header>
 
-      {view === "form" && form && (
-        <div className="form">
-          <section className="settings-section">
-            <div className="section-head">
-              <h2>General</h2>
-              <p className="hint">
-                How Vindue starts up. <DocLink path="/docs/guide/settings" />
-              </p>
-            </div>
-            <div className="section-body">
-              <Toggle
-                label="Launch Vindue at login"
-                checked={form.general.autostart}
-                onChange={(v) => patch({ general: { autostart: v } })}
-              />
-            </div>
-          </section>
-
-          <hr className="divider" />
-
-          <section className="settings-section">
-            <div className="section-head">
-              <h2>Grid</h2>
-              <p className="hint">
-                How the panel divides each display. Saved shortcuts rescale with it. <DocLink path="/docs/guide/settings" />
-              </p>
-            </div>
-            <div className="section-body">
-              <div className="row">
-                {numField("Rows", form.grid.rows, 1, 12, (n) => patchGrid({ rows: n }), (
-                  <Rows3 size={15} aria-hidden />
-                ))}
-                {numField("Columns", form.grid.cols, 1, 12, (n) => patchGrid({ cols: n }), (
-                  <Columns3 size={15} aria-hidden />
-                ))}
-              </div>
-              <span className="group-label">Window gap (px)</span>
-              <div className="row">
-                {numField("Horizontal", form.grid.windowGap.width, 0, 300, (n) =>
-                  patchGap("width", n),
-                (
-                  <GalleryHorizontal size={15} aria-hidden />
-                ))}
-                {numField("Vertical", form.grid.windowGap.height, 0, 300, (n) =>
-                  patchGap("height", n),
-                (
-                  <GalleryVertical size={15} aria-hidden />
-                ))}
-              </div>
-              <span className="group-label">Screen margins (px)</span>
-              <div className="margin-widget">
-                {edgeInput("top")}
-                {edgeInput("left")}
-                <div className="mw-monitor" aria-hidden>
-                  <MonitorIcon size={26} />
-                </div>
-                {edgeInput("right")}
-                {edgeInput("bottom")}
-              </div>
-            </div>
-          </section>
-
-          <hr className="divider" />
-
-          <section className="settings-section">
-            <div className="section-head">
-              <h2>Keybindings</h2>
-              <p className="hint">
-                The global hotkey that opens the panel. <DocLink path="/docs/guide/settings" />
-              </p>
-            </div>
-            <div className="section-body">
-              <div className="field wide">
-                <span>Open Vindue</span>
-                <div className="hotkey-row">
-                  <HotkeyInput
-                    value={form.keybindings.openPanel}
-                    onChange={(v) => patch({ keybindings: { openPanel: v } })}
-                    registeredHotkey={savedHotkey ?? form.keybindings.openPanel}
-                  />
-                  {form.keybindings.openPanel && (
-                    <button
-                      className="copy"
-                      title="Clear the hotkey — the panel stays reachable from the menu bar"
-                      onClick={() => patch({ keybindings: { openPanel: "" } })}
-                    >
-                      ✕ Clear
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <hr className="divider" />
-
-          <section className="settings-section">
-            <div className="section-head">
-              <h2>Shortcuts</h2>
-              <p className="hint">
-                Keys that apply saved regions while the panel is open. <DocLink path="/docs/guide/shortcuts" />
-              </p>
-            </div>
-            <div className="section-body">
-              <label className="field wide">
-                <span>Panel assignments save as</span>
-                <select
-                  value={form.shortcuts.assignment}
-                  onChange={(e) =>
-                    setForm({
-                      ...form,
-                      shortcuts: {
-                        ...form.shortcuts,
-                        assignment: e.target.value as PanelAssignment,
-                      },
-                    })
-                  }
-                >
-                  <option value="pinned">
-                    Pinned — bind to the display it's created on
-                  </option>
-                  <option value="relative">
-                    Relative — follows the panel at apply time
-                  </option>
-                </select>
-              </label>
-              {Object.keys(form.shortcuts.keys).length === 0 && (
-                <p className="hint">
-                  None yet — press an assignable key while the panel is open
-                  to save its dragged region, or use Add below.
-                </p>
-              )}
-              {Object.entries(form.shortcuts.keys).map(([code, def]) => {
-                const color = shortcutColor(code, Object.keys(form.shortcuts.keys));
-                const missing = selectValue(def) === "missing";
-                return (
-                  <div className="shortcut-row" key={code}>
-                    <span className="chip" style={{ background: color }}>
-                      {SHORTCUT_KEYS[code]}
-                    </span>
-                    <select value={selectValue(def)} onChange={onSelectMonitor(code)}>
-                      <option value="current">Relative (follows panel)</option>
-                      {monitors.map((_, i) => (
-                        <option key={i} value={String(i)}>
-                          {monitorLabel(i)}
-                        </option>
-                      ))}
-                      {missing && (
-                        <option value="missing">
-                          ⚠{" "}
-                          {friendlyMonitorName(def.monitor?.name ?? null, nameMap) ??
-                            `Display ${(def.monitor?.index ?? 0) + 1}`}{" "}
-                          (not connected)
-                        </option>
-                      )}
-                    </select>
-                    {miniGrid(code, def, color)}
-                    <button className="del" title="Remove" onClick={() => removeShortcut(code)}>
-                      ✕
-                    </button>
-                  </div>
-                );
-              })}
-              <button
-                className="add"
-                onClick={() => {
-                  setErrors([]);
-                  setStatus(null);
-                  setPicking(true);
-                }}
-                disabled={picking}
-              >
-                {picking ? "Press an assignable key… (esc cancels)" : "+ Add shortcut"}
+        {view === "json" && (
+          <>
+            <div className="config-path">
+              <code title={pathAbs ?? undefined}>{pathDisplay ?? "…"}</code>
+              <button className="copy" onClick={copyPath}>
+                {copied ? "Copied" : "Copy"}
+              </button>
+              <button className="copy" onClick={openInEditor} disabled={!pathAbs}>
+                Open
               </button>
             </div>
-          </section>
+            <textarea
+              spellCheck={false}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+            />
+          </>
+        )}
 
-          <hr className="divider" />
+        {view === "form" && form && (
+          <div className="form">
+            {section === "general" && (
+              <section className="settings-section">
+                <div className="section-head">
+                  <p className="hint">
+                    How Vindue starts up. <DocLink path="/docs/guide/settings" />
+                  </p>
+                </div>
+                <div className="section-body">
+                  <Toggle
+                    label="Launch Vindue at login"
+                    checked={form.general.autostart}
+                    onChange={(v) => patch({ general: { autostart: v } })}
+                  />
+                </div>
+              </section>
+            )}
 
-          <section className="settings-section">
-            <div className="section-head">
-              <h2>API</h2>
-              <p className="hint">
-                Local control for scripts and AI clients, on 127.0.0.1 only. <DocLink path="/docs/guide/automating" />
-              </p>
-            </div>
-            <div className="section-body">
-              <Toggle
-                label="Enable the local API and MCP server"
-                checked={form.api.enabled}
-                onChange={(v) => patch({ api: { ...form.api, enabled: v } })}
-              />
-              <div className="row">
-                {numField("Port", form.api.port, 1024, 65535, (n) =>
-                  patch({ api: { ...form.api, port: n } }),
-                )}
-              </div>
-              <CopyField label="MCP endpoint" value={mcpUrl} />
-              <CopyField
-                label="Claude Code"
-                value={`claude mcp add --transport http vindue ${mcpUrl}`}
-              />
-              <CopyField
-                label="Other MCP clients (JSON config)"
-                multiline
-                value={JSON.stringify(
-                  { mcpServers: { vindue: { type: "http", url: mcpUrl } } },
-                  null,
-                  2,
-                )}
-              />
-              {apiStatus && (
-                <p className="hint">
-                  {apiStatus.running
-                    ? `Listening on port ${apiStatus.boundPort}.`
-                    : form.api.enabled
-                      ? "Not running."
-                      : "Disabled."}
-                </p>
-              )}
-            </div>
-          </section>
-        </div>
-      )}
+            {section === "grid" && (
+              <section className="settings-section">
+                <div className="section-head">
+                  <p className="hint">
+                    How the panel divides each display. Saved shortcuts rescale with it. <DocLink path="/docs/guide/settings" />
+                  </p>
+                </div>
+                <div className="section-body">
+                  <div className="row">
+                    {numField("Rows", form.grid.rows, 1, 12, (n) => patchGrid({ rows: n }), (
+                      <Rows3 size={15} aria-hidden />
+                    ))}
+                    {numField("Columns", form.grid.cols, 1, 12, (n) => patchGrid({ cols: n }), (
+                      <Columns3 size={15} aria-hidden />
+                    ))}
+                  </div>
+                  <span className="group-label">Window gap (px)</span>
+                  <div className="row">
+                    {numField("Horizontal", form.grid.windowGap.width, 0, 300, (n) =>
+                      patchGap("width", n),
+                    (
+                      <GalleryHorizontal size={15} aria-hidden />
+                    ))}
+                    {numField("Vertical", form.grid.windowGap.height, 0, 300, (n) =>
+                      patchGap("height", n),
+                    (
+                      <GalleryVertical size={15} aria-hidden />
+                    ))}
+                  </div>
+                  <span className="group-label">Screen margins (px)</span>
+                  <div className="margin-widget">
+                    {edgeInput("top")}
+                    {edgeInput("left")}
+                    <div className="mw-monitor" aria-hidden>
+                      <MonitorIcon size={26} />
+                    </div>
+                    {edgeInput("right")}
+                    {edgeInput("bottom")}
+                  </div>
+                </div>
+              </section>
+            )}
 
-      {errors.length > 0 && (
-        <ul className="errors">
-          {errors.map((e, i) => (
-            <li key={i}>{e}</li>
-          ))}
-        </ul>
-      )}
-      {conflict && (
-        <div className="status warn">
-          config.json changed on disk while you were editing — your next change
-          overwrites it, or discard your edits.
-        </div>
-      )}
-      {status && !conflict && <div className="status">{status}</div>}
+            {section === "keybindings" && (
+              <section className="settings-section">
+                <div className="section-head">
+                  <p className="hint">
+                    The global hotkey that opens the panel. <DocLink path="/docs/guide/settings" />
+                  </p>
+                </div>
+                <div className="section-body">
+                  <div className="field wide">
+                    <span>Open Vindue</span>
+                    <div className="hotkey-row">
+                      <HotkeyInput
+                        value={form.keybindings.openPanel}
+                        onChange={(v) => patch({ keybindings: { openPanel: v } })}
+                        registeredHotkey={savedHotkey ?? form.keybindings.openPanel}
+                      />
+                      {form.keybindings.openPanel && (
+                        <button
+                          className="copy"
+                          title="Clear the hotkey — the panel stays reachable from the menu bar"
+                          onClick={() => patch({ keybindings: { openPanel: "" } })}
+                        >
+                          ✕ Clear
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </section>
+            )}
 
-      {(view === "json" || conflict) && (
-        <footer>
-          {conflict && <button onClick={discardEdits}>Discard edits</button>}
-          {view === "json" && (
-            <button className="primary" onClick={save}>
-              Apply
-            </button>
-          )}
-        </footer>
-      )}
+            {section === "shortcuts" && (
+              <section className="settings-section">
+                <div className="section-head">
+                  <p className="hint">
+                    Keys that apply saved regions while the panel is open. <DocLink path="/docs/guide/shortcuts" />
+                  </p>
+                </div>
+                <div className="section-body">
+                  <label className="field wide">
+                    <span>Panel assignments save as</span>
+                    <select
+                      value={form.shortcuts.assignment}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          shortcuts: {
+                            ...form.shortcuts,
+                            assignment: e.target.value as PanelAssignment,
+                          },
+                        })
+                      }
+                    >
+                      <option value="pinned">
+                        Pinned — bind to the display it's created on
+                      </option>
+                      <option value="relative">
+                        Relative — follows the panel at apply time
+                      </option>
+                    </select>
+                  </label>
+                  {Object.keys(form.shortcuts.keys).length === 0 && (
+                    <p className="hint">
+                      None yet — press an assignable key while the panel is open
+                      to save its dragged region, or use Add below.
+                    </p>
+                  )}
+                  {Object.entries(form.shortcuts.keys).map(([code, def]) => {
+                    const color = shortcutColor(code, Object.keys(form.shortcuts.keys));
+                    const missing = selectValue(def) === "missing";
+                    return (
+                      <div className="shortcut-row" key={code}>
+                        <span className="chip" style={{ background: color }}>
+                          {SHORTCUT_KEYS[code]}
+                        </span>
+                        <select value={selectValue(def)} onChange={onSelectMonitor(code)}>
+                          <option value="current">Relative (follows panel)</option>
+                          {monitors.map((_, i) => (
+                            <option key={i} value={String(i)}>
+                              {monitorLabel(i)}
+                            </option>
+                          ))}
+                          {missing && (
+                            <option value="missing">
+                              ⚠{" "}
+                              {friendlyMonitorName(def.monitor?.name ?? null, nameMap) ??
+                                `Display ${(def.monitor?.index ?? 0) + 1}`}{" "}
+                              (not connected)
+                            </option>
+                          )}
+                        </select>
+                        {miniGrid(code, def, color)}
+                        <button className="del" title="Remove" onClick={() => removeShortcut(code)}>
+                          ✕
+                        </button>
+                      </div>
+                    );
+                  })}
+                  <button
+                    className="add"
+                    onClick={() => {
+                      setErrors([]);
+                      setStatus(null);
+                      setPicking(true);
+                    }}
+                    disabled={picking}
+                  >
+                    {picking ? "Press an assignable key… (esc cancels)" : "+ Add shortcut"}
+                  </button>
+                </div>
+              </section>
+            )}
+
+            {section === "api" && (
+              <section className="settings-section">
+                <div className="section-head">
+                  <p className="hint">
+                    Local control for scripts and AI clients, on 127.0.0.1 only. <DocLink path="/docs/guide/automating" />
+                  </p>
+                </div>
+                <div className="section-body">
+                  <Toggle
+                    label="Enable the local API and MCP server"
+                    checked={form.api.enabled}
+                    onChange={(v) => patch({ api: { ...form.api, enabled: v } })}
+                  />
+                  <div className="row">
+                    {numField("Port", form.api.port, 1024, 65535, (n) =>
+                      patch({ api: { ...form.api, port: n } }),
+                    )}
+                  </div>
+                  <CopyField label="MCP endpoint" value={mcpUrl} />
+                  <CopyField
+                    label="Claude Code"
+                    value={`claude mcp add --transport http vindue ${mcpUrl}`}
+                  />
+                  <CopyField
+                    label="Other MCP clients (JSON config)"
+                    multiline
+                    value={JSON.stringify(
+                      { mcpServers: { vindue: { type: "http", url: mcpUrl } } },
+                      null,
+                      2,
+                    )}
+                  />
+                  {apiStatus && (
+                    <p className="hint">
+                      {apiStatus.running
+                        ? `Listening on port ${apiStatus.boundPort}.`
+                        : form.api.enabled
+                          ? "Not running."
+                          : "Disabled."}
+                    </p>
+                  )}
+                </div>
+              </section>
+            )}
+          </div>
+        )}
+
+        {errors.length > 0 && (
+          <ul className="errors">
+            {errors.map((e, i) => (
+              <li key={i}>{e}</li>
+            ))}
+          </ul>
+        )}
+        {conflict && (
+          <div className="status warn">
+            config.json changed on disk while you were editing — your next change
+            overwrites it, or discard your edits.
+          </div>
+        )}
+        {status && !conflict && <div className="status">{status}</div>}
+
+        {(view === "json" || conflict) && (
+          <footer>
+            {conflict && <button onClick={discardEdits}>Discard edits</button>}
+            {view === "json" && (
+              <button className="primary" onClick={save}>
+                Apply
+              </button>
+            )}
+          </footer>
+        )}
+      </main>
     </div>
   );
 }
