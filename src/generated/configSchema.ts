@@ -7,6 +7,13 @@ export const configJsonSchema = {
   "additionalProperties": false,
   "description": "Vindue's config.json.",
   "properties": {
+    "$schema": {
+      "description": "JSON Schema for editors; Vindue writes its published schema URL here.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "api": {
       "additionalProperties": false,
       "description": "The loopback control API and MCP endpoint.",

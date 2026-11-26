@@ -24,6 +24,10 @@ pub const DEFAULT_HOTKEY: &str = "";
 
 pub const DEFAULT_API_PORT: u16 = 47725;
 
+/// Where the generated config schema is published. Seeded as config.json's
+/// `$schema`, so editors (VS Code etc.) validate and autocomplete the file.
+pub const CONFIG_SCHEMA_URL: &str = "https://vindue.app/config.schema.json";
+
 // ---------- typed shape (serde, camelCase on the wire) ----------
 //
 // These structs are the single source of truth for config.json's shape.
@@ -232,6 +236,9 @@ impl Default for GeneralCfg {
 #[serde(rename_all = "camelCase")]
 #[schemars(deny_unknown_fields, title = "Vindue config.json")]
 pub struct Config {
+    /// JSON Schema for editors; Vindue writes its published schema URL here.
+    #[serde(rename = "$schema", default, skip_serializing_if = "Option::is_none")]
+    pub schema: Option<String>,
     /// Config format version (currently 1).
     pub version: i64,
     /// How the panel divides each display.
@@ -277,7 +284,7 @@ pub fn config_json_schema() -> Value {
         }
     }
     strip_hints(&mut v);
-    v["$id"] = json!("https://vindue.app/config.schema.json");
+    v["$id"] = json!(CONFIG_SCHEMA_URL);
     v
 }
 
@@ -295,6 +302,7 @@ pub struct Rect {
 /// src/store.test.ts greps this function's literal against DEFAULT_CONFIG.
 pub fn default_config_json() -> Value {
     json!({
+        "$schema": CONFIG_SCHEMA_URL,
         "version": CONFIG_VERSION,
         "grid": {
             "rows": 6, "cols": 6,
@@ -591,6 +599,7 @@ mod tests {
     fn default_config_is_the_documented_shape() {
         // Pins the seeded defaults; src/store.test.ts pins the other side.
         let d = default_config_json();
+        assert_eq!(d["$schema"], json!(CONFIG_SCHEMA_URL));
         assert_eq!(d["version"], json!(CONFIG_VERSION));
         assert_eq!(d["grid"]["rows"], json!(6));
         assert_eq!(d["grid"]["cols"], json!(6));

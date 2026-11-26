@@ -20,6 +20,7 @@ export type AppConfig = Omit<ConfigFile, "version" | "general"> & {
 };
 
 export const DEFAULT_CONFIG: AppConfig = {
+  $schema: "https://vindue.app/config.schema.json",
   general: { autostart: true },
   grid: {
     rows: 6,

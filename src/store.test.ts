@@ -52,6 +52,13 @@ describe("Rust seed parity", () => {
     );
   });
 
+  it("seeds the same $schema link", () => {
+    expect(rust).toContain(
+      `pub const CONFIG_SCHEMA_URL: &str = "${DEFAULT_CONFIG.$schema}";`,
+    );
+    expect(rust).toContain('"$schema": CONFIG_SCHEMA_URL,');
+  });
+
   it("seeds schema version 1", () => {
     expect(rust).toContain("pub const CONFIG_VERSION: i64 = 1;");
     expect(rust).toContain('"version": CONFIG_VERSION,');

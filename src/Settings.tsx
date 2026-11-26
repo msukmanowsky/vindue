@@ -52,6 +52,9 @@ import "./styles.css";
 
 function toConfig(valid: Record<string, unknown>): AppConfig {
   return {
+    // Carried through so form saves keep the editor's schema link (and the
+    // form ↔ disk comparison doesn't see a phantom difference).
+    ...(typeof valid.$schema === "string" ? { $schema: valid.$schema } : {}),
     general:
       (valid.general as AppConfig["general"] | undefined) ??
       DEFAULT_CONFIG.general,

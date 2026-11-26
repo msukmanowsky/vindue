@@ -959,6 +959,11 @@ fn seed_config(app: &tauri::AppHandle) -> Result<String, Box<dyn std::error::Err
             store.set(k, v.clone());
         }
         store.save()?;
+    } else if store.get("$schema").is_none() {
+        // Point editors at the published schema in configs written before
+        // `$schema` was seeded (a one-time, content-neutral write).
+        store.set("$schema", serde_json::json!(config::CONFIG_SCHEMA_URL));
+        store.save()?;
     }
     Ok(store
         .get("keybindings")
