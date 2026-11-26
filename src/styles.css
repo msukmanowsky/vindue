@@ -974,8 +974,20 @@ html.glass .kbd {
 
 .shortcut-row {
   display: flex;
-  align-items: center;
-  gap: 10px;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px;
+  background: var(--input-bg);
+  border: 1px solid var(--cell);
+  border-radius: 8px;
+}
+
+.shortcut-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .chip {
@@ -1009,18 +1021,25 @@ html.glass .kbd {
 .mini-grid {
   flex: none;
   display: grid;
-  gap: 1px;
-  padding: 3px;
-  background: var(--input-bg);
+  gap: 2px;
+  padding: 4px;
+  background: var(--bg);
   border: 1px solid var(--cell);
   border-radius: 6px;
+  cursor: crosshair;
+}
+
+.mini-grid:hover {
+  border-color: var(--cell-hover);
 }
 
 .mini-cell {
-  width: 10px;
-  height: 10px;
   background: var(--cell);
-  border-radius: 1px;
+  border-radius: 2px;
+}
+
+.mini-cell:hover {
+  background: var(--cell-hover);
 }
 
 .mini-cell.sel {
@@ -1028,6 +1047,7 @@ html.glass .kbd {
 }
 
 .shortcut-row .del {
+  display: inline-flex;
   flex: none;
   background: none;
   border: none;

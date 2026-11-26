@@ -21,6 +21,7 @@ import {
   Rows3,
   Settings2,
   SquareDashedMousePointer,
+  X,
 } from "lucide-react";
 import { validateConfig } from "./configSchema";
 import {
@@ -80,6 +81,17 @@ function sortDeep(v: unknown): unknown {
 
 function canonical(v: unknown): string {
   return JSON.stringify(sortDeep(v));
+}
+
+/** Mini-grid cell size (px) in the shortcut rows — big enough to drag on. */
+const MINI_CELL = 15;
+
+/** "Columns 1–3 · rows 1–6" (1-based, inclusive) for a shortcut region. */
+function regionLabel(sel: Selection): string {
+  const span = (word: string, a: number, b: number) =>
+    a === b ? `${word} ${a + 1}` : `${word}s ${a + 1}–${b + 1}`;
+  const cols = span("Column", sel.startCol, sel.endCol);
+  return `${cols} · ${span("row", sel.startRow, sel.endRow)}`;
 }
 
 const SECTIONS = [
@@ -686,10 +698,11 @@ export default function Settings() {
     return (
       <div
         className="mini-grid"
+        title="Drag across the cells to change this region"
         style={
           {
-            gridTemplateColumns: `repeat(${form.grid.cols}, 10px)`,
-            gridTemplateRows: `repeat(${form.grid.rows}, 10px)`,
+            gridTemplateColumns: `repeat(${form.grid.cols}, ${MINI_CELL}px)`,
+            gridTemplateRows: `repeat(${form.grid.rows}, ${MINI_CELL}px)`,
             "--chip": color,
           } as React.CSSProperties
         }
@@ -885,25 +898,39 @@ export default function Settings() {
                         <span className="chip" style={{ background: color }}>
                           {SHORTCUT_KEYS[code]}
                         </span>
-                        <select value={selectValue(def)} onChange={onSelectMonitor(code)}>
-                          <option value="current">Relative (follows panel)</option>
-                          {monitors.map((_, i) => (
-                            <option key={i} value={String(i)}>
-                              {monitorLabel(i)}
-                            </option>
-                          ))}
-                          {missing && (
-                            <option value="missing">
-                              ⚠{" "}
-                              {friendlyMonitorName(def.monitor?.name ?? null, nameMap) ??
-                                `Display ${(def.monitor?.index ?? 0) + 1}`}{" "}
-                              (not connected)
-                            </option>
-                          )}
-                        </select>
                         {miniGrid(code, def, color)}
-                        <button className="del" title="Remove" onClick={() => removeShortcut(code)}>
-                          ✕
+                        <div className="shortcut-meta">
+                          <select value={selectValue(def)} onChange={onSelectMonitor(code)}>
+                            <option value="current">Relative (follows panel)</option>
+                            {monitors.map((_, i) => (
+                              <option key={i} value={String(i)}>
+                                {monitorLabel(i)}
+                              </option>
+                            ))}
+                            {missing && (
+                              <option value="missing">
+                                ⚠{" "}
+                                {friendlyMonitorName(def.monitor?.name ?? null, nameMap) ??
+                                  `Display ${(def.monitor?.index ?? 0) + 1}`}{" "}
+                                (not connected)
+                              </option>
+                            )}
+                          </select>
+                          <span className="hint">
+                            {regionLabel(
+                              drag && drag.key === code
+                                ? selectionFromCells(drag.anchor, drag.focus)
+                                : def.selection,
+                            )}
+                          </span>
+                        </div>
+                        <button
+                          className="del"
+                          title="Remove"
+                          aria-label={`Remove shortcut ${SHORTCUT_KEYS[code]}`}
+                          onClick={() => removeShortcut(code)}
+                        >
+                          <X size={14} aria-hidden />
                         </button>
                       </div>
                     );
