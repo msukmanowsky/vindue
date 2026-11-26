@@ -33,6 +33,11 @@ import {
 import { ChevronDown, Settings as SettingsIcon, Trash2, X } from "lucide-react";
 import "./styles.css";
 
+/** A small keycap, for key names in footer hints. */
+function Kbd({ children }: { children: React.ReactNode }) {
+  return <kbd className="kbd">{children}</kbd>;
+}
+
 function App() {
   const [config, setConfig] = useState<AppConfig | null>(null);
   const [target, setTarget] = useState<Target | null>(null);
@@ -518,7 +523,7 @@ function App() {
         <div className="status">
           {assigning ? (
             <span className="assigning">
-              assigning{" "}
+              Assigning{" "}
               <span
                 className="badge inline"
                 style={{
@@ -530,26 +535,34 @@ function App() {
               >
                 {SHORTCUT_KEYS[assigning]}
               </span>{" "}
-              — drag a region on this display · release saves & applies (esc
-              cancels)
+              — drag a region · <Kbd>esc</Kbd> cancels
             </span>
           ) : activeSel ? (
             <span className="nudge">
-              press a key now to save this region as a shortcut
-              <span className="then">· release saves & applies</span>
+              Press a key to save as a shortcut
+              <span className="then">or release to apply</span>
             </span>
           ) : error ? (
             <span className="error">{error}</span>
           ) : (
-            <span className="hint">
-              drag to select · keys apply shortcuts (⌥+key reassigns) · esc
-              dismisses
+            <span className="keys-hint">
+              <span>Drag to tile</span>
+              <span>
+                <Kbd>key</Kbd> apply
+              </span>
+              <span>
+                <Kbd>⌥</Kbd>
+                <Kbd>key</Kbd> reassign
+              </span>
+              <span>
+                <Kbd>esc</Kbd> close
+              </span>
             </span>
           )}
         </div>
         {others.length > 0 && (
           <div className="others">
-            <span className="hint">other displays:</span>
+            <span className="hint">Other displays:</span>
             {others.map((o) => (
               <span key={o.code} className="other">
                 <span className="badge inline" style={{ background: o.color }}>
