@@ -66,6 +66,10 @@ struct AppState {
     /// strips around the just-moved window while the panels stay open
     /// (the post-save celebration beat, or the instant before dismissal).
     hl_suppressed: AtomicBool,
+    /// Destination preview while a drag is in progress: (x, y, w, h) in
+    /// physical pixels. While set, the outline strips frame where the
+    /// window *will* land instead of where it is now.
+    preview: Mutex<Option<PreviewRect>>,
 }
 
 // ---------- commands ----------
@@ -125,6 +129,7 @@ fn apply_rect(
             height / scale,
         );
         if result.is_ok() {
+            *state.preview.lock().unwrap() = None;
             hide_highlight(&app);
             state.hl_suppressed.store(true, Ordering::SeqCst);
         }
@@ -137,11 +142,32 @@ fn apply_rect(
     }
 }
 
+/// Show (Some) or clear (None) the live destination preview: the outline
+/// strips move to the rect the current drag would apply — physical pixels,
+/// the same space `apply_rect` takes. Cleared automatically by a successful
+/// apply and by dismissal.
+#[tauri::command]
+fn preview_rect(app: tauri::AppHandle, rect: Option<PreviewRect>, state: tauri::State<AppState>) {
+    *state.preview.lock().unwrap() = rect;
+    show_highlight(&app);
+}
+
+/// A destination rect in physical pixels plus its monitor's scale factor
+/// (sizes the outline: 4pt thick, like the target outline).
+#[derive(Clone, Copy, serde::Deserialize)]
+struct PreviewRect {
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+    scale: f64,
+}
+
 /// Hide the panels *and* the highlight strips (frontend dismissals route here).
 fn dismiss_panel(app: &tauri::AppHandle) {
-    app.state::<AppState>()
-        .hl_suppressed
-        .store(false, Ordering::SeqCst);
+    let state = app.state::<AppState>();
+    state.hl_suppressed.store(false, Ordering::SeqCst);
+    *state.preview.lock().unwrap() = None;
     hide_highlight(app);
     for panel in panels(app) {
         let _ = panel.hide();
@@ -509,19 +535,30 @@ fn show_highlight(app: &tauri::AppHandle) {
             hide_highlight(app);
             return;
         }
-        let target = app.state::<AppState>().target.lock().unwrap().clone();
-        let Some(target) = target else {
-            hide_highlight(app);
-            return;
+        // A live drag preview wins over the target outline: frame the
+        // destination (already physical pixels) rather than the window.
+        let preview = *app.state::<AppState>().preview.lock().unwrap();
+        let (px, py, pw, ph, t) = if let Some(r) = preview {
+            if r.width <= 1.0 || r.height <= 1.0 {
+                hide_highlight(app);
+                return;
+            }
+            (r.x, r.y, r.width, r.height, (4.0 * r.scale).round())
+        } else {
+            let target = app.state::<AppState>().target.lock().unwrap().clone();
+            let Some(target) = target else {
+                hide_highlight(app);
+                return;
+            };
+            let (x, y, w, h) = (target.x, target.y, target.w, target.h);
+            if w <= 1.0 || h <= 1.0 {
+                hide_highlight(app);
+                return;
+            }
+            let scale = monitor_scale_for_point(app, x + w / 2.0, y + h / 2.0);
+            let t = (4.0 * scale).round();
+            (x * scale, y * scale, w * scale, h * scale, t)
         };
-        let (x, y, w, h) = (target.x, target.y, target.w, target.h);
-        if w <= 1.0 || h <= 1.0 {
-            hide_highlight(app);
-            return;
-        }
-        let scale = monitor_scale_for_point(app, x + w / 2.0, y + h / 2.0);
-        let t = (4.0 * scale).round();
-        let (px, py, pw, ph) = (x * scale, y * scale, w * scale, h * scale);
         let rects: [(&str, f64, f64, f64, f64); 4] = [
             ("hl-top", px - t, py - t, pw + 2.0 * t, t),
             ("hl-bottom", px - t, py + ph, pw + 2.0 * t, t),
@@ -963,6 +1000,7 @@ pub fn run() {
             current_target,
             current_exe,
             apply_rect,
+            preview_rect,
             dismiss,
             open_settings,
             commit_config,

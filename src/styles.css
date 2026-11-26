@@ -401,6 +401,16 @@ body {
   animation: nudge-in 180ms ease-out;
 }
 
+.panel .nudge .dims {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  margin-right: 8px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--cell-hover);
+}
+
 .panel .nudge .then {
   color: var(--text-dim);
   font-weight: 400;

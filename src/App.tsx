@@ -11,6 +11,7 @@ import {
   dismissPanel,
   monitorNames,
   openSettings,
+  previewRect,
   runningApps,
   targetApp,
   type Target,
@@ -198,9 +199,9 @@ function App() {
     );
   };
 
-  /** Move the target window per a shortcut def; false (+ error) on failure. */
-  const applyRectFor = async (def: ShortcutDef): Promise<boolean> => {
-    if (!config || monitors.length === 0) return false;
+  /** Resolve a shortcut def to its monitor + physical-pixel rect. */
+  const rectFor = (def: ShortcutDef) => {
+    if (!config || monitors.length === 0) return null;
     const { index } = resolveMonitorIndex(def.monitor, monitors, clampIdx(), nameMap);
     const monitor = monitors[index];
     const rect = selectionToRect(def.selection, config.grid, {
@@ -209,6 +210,14 @@ function App() {
       width: monitor.workArea.size.width,
       height: monitor.workArea.size.height,
     });
+    return { monitor, rect };
+  };
+
+  /** Move the target window per a shortcut def; false (+ error) on failure. */
+  const applyRectFor = async (def: ShortcutDef): Promise<boolean> => {
+    const resolved = rectFor(def);
+    if (!resolved) return false;
+    const { monitor, rect } = resolved;
     try {
       await applyRect(rect, monitor.scaleFactor);
       return true;
@@ -234,7 +243,10 @@ function App() {
     const sel = selection();
     setAnchor(null);
     setFocusCell(null);
-    if (!sel || !config) return;
+    if (!sel || !config) {
+      previewRect(null).catch(() => {});
+      return;
+    }
 
     const code = assigningRef.current;
     if (code) {
@@ -263,12 +275,19 @@ function App() {
         return;
       }
       // One motion: save, apply, close. On failure (e.g. no Accessibility
-      // grant) applyDef leaves the panel open with the error, and the fresh
-      // chip is proof the save landed.
-      await applyDef(def);
+      // grant) the panel stays open with the error, and the fresh chip is
+      // proof the save landed.
+      if (await applyRectFor(def)) await dismissPanel();
+      else previewRect(null).catch(() => {});
       return;
     }
-    await applyDef({ monitor: null, selection: sel });
+    // A successful apply clears the preview natively (no flash of the old
+    // outline); on failure, fall back to outlining the target again.
+    if (!(await applyRectFor({ monitor: null, selection: sel }))) {
+      previewRect(null).catch(() => {});
+      return;
+    }
+    await dismissPanel();
   };
 
   /** Quick-delete a shortcut from its chip's hover trash affordance. */
@@ -375,6 +394,45 @@ function App() {
   // A selection is live (drag in progress) — the moment to nudge that any
   // key press right now would save this region as a shortcut.
   const activeSel = selection() != null;
+
+  // Live destination preview: while dragging, the on-screen outline jumps
+  // to where the window will land (this display — a drag always applies to
+  // the panel's own display). Clearing happens in finalize, so a successful
+  // apply never flashes the old outline back.
+  const dragRect = useMemo(() => {
+    if (!anchor || !focusCell) return null;
+    return rectFor({ monitor: null, selection: selectionFromCells(anchor, focusCell) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [anchor, focusCell, config, monitors, curIdx, nameMap]);
+
+  useEffect(() => {
+    if (!dragRect) return;
+    previewRect(dragRect.rect, dragRect.monitor.scaleFactor).catch((e) =>
+      console.error("previewRect failed:", e),
+    );
+  }, [dragRect]);
+
+  // Hovering a shortcut chip previews its destination on screen too (the
+  // in-panel dashed outline shows the cells; this shows the real display,
+  // which matters for shortcuts pinned to another monitor).
+  useEffect(() => {
+    if (!preview) return;
+    const def = config?.shortcuts.keys[preview];
+    const r = def ? rectFor(def) : null;
+    if (!r) return;
+    previewRect(r.rect, r.monitor.scaleFactor).catch(() => {});
+    return () => {
+      if (!draggingRef.current) previewRect(null).catch(() => {});
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [preview]);
+
+  // Footer readout of the destination size, in points.
+  const dragDims = dragRect
+    ? `${Math.round(dragRect.rect.width / dragRect.monitor.scaleFactor)} × ${Math.round(
+        dragRect.rect.height / dragRect.monitor.scaleFactor,
+      )}`
+    : null;
 
   // The file the user must grant: the .app bundle when bundled, otherwise the
   // raw (dev) binary. Ad-hoc signed builds change identity every rebuild, so
@@ -560,6 +618,7 @@ function App() {
             </span>
           ) : activeSel ? (
             <span className="nudge">
+              {dragDims && <span className="dims">{dragDims}</span>}
               Press a key to save as a shortcut
               <span className="then">or release to apply</span>
             </span>

@@ -36,6 +36,23 @@ export function applyRect(rect: Rect, scale: number): Promise<void> {
   });
 }
 
+/**
+ * Live destination preview: move the outline strips to where the current
+ * drag would put the window (rect in physical pixels, like applyRect), or
+ * pass null to go back to outlining the target window.
+ */
+export function previewRect(rect: Rect | null, scale = 1): Promise<void> {
+  return invoke<void>("preview_rect", {
+    rect: rect && {
+      x: rect.x,
+      y: rect.y,
+      width: rect.width,
+      height: rect.height,
+      scale,
+    },
+  });
+}
+
 /** Hide panel + target highlight strips. */
 export function dismissPanel(): Promise<void> {
   return invoke<void>("dismiss");
