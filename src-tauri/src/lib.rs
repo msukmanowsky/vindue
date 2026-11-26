@@ -349,6 +349,24 @@ fn swap_hotkey(app: &tauri::AppHandle, hotkey: &str, previous: Option<&str>) -> 
     Ok(())
 }
 
+/// (Re-)register the hotkey stored in config.json — idempotent, since
+/// swap_hotkey unregisters everything first. Failures are logged only.
+fn restore_stored_hotkey(app: &tauri::AppHandle) {
+    let hotkey = app
+        .store(CONFIG_FILE)
+        .ok()
+        .and_then(|s| s.get("keybindings"))
+        .and_then(|v| {
+            v.get("openPanel")
+                .and_then(|x| x.as_str())
+                .map(String::from)
+        })
+        .unwrap_or_default();
+    if let Err(e) = swap_hotkey(app, &hotkey, None) {
+        log::error!("could not restore hotkey after Settings closed: {e}");
+    }
+}
+
 /// The full config-save pipeline, shared by the Settings UI and the HTTP
 /// API: validate (Rust twin of the Yup schema) → store write → broadcast
 /// `config-saved` (open panels live-reload) → hotkey swap if changed →
@@ -860,7 +878,19 @@ fn open_settings_window(app: &tauri::AppHandle) {
                     .min_inner_size(580.0, 420.0)
                     .build();
             match built {
-                Ok(w) => w,
+                Ok(w) => {
+                    // Recording a hotkey unregisters every global shortcut and
+                    // relies on the webview's cleanup to re-enable it — which
+                    // never runs if the window is closed mid-recording. Re-arm
+                    // the stored hotkey from here whenever Settings goes away.
+                    let handle = app.clone();
+                    w.on_window_event(move |e| {
+                        if let tauri::WindowEvent::Destroyed = e {
+                            restore_stored_hotkey(&handle);
+                        }
+                    });
+                    w
+                }
                 Err(_) => return,
             }
         }
