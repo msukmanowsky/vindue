@@ -288,6 +288,13 @@ pub fn set_window_bounds(pid: i32, x: f64, y: f64, width: f64, height: f64) -> R
         let position_attr = CFString::new("AXPosition");
         let size_attr = CFString::new("AXSize");
 
+        // Size → position → size. Setting position first lets macOS clamp
+        // the origin while the window still has its old (possibly larger)
+        // size — moving a big window onto a smaller display then landed it
+        // offset from the target rect. Shrinking first makes the move
+        // legal; the second size pass corrects any size the system
+        // constrained at the old position. Only the last two results count.
+        let _ = AXUIElementSetAttributeValue(window, size_attr.as_concrete_TypeRef(), size_value);
         let e1 = AXUIElementSetAttributeValue(
             window,
             position_attr.as_concrete_TypeRef(),
