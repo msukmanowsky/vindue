@@ -4,7 +4,7 @@
 // since half-typed JSON is never valid. External edits to the file are
 // picked up automatically (file-stamp poll + store reload), so there is no
 // Reload button.
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { ValidationError } from "yup";
 import { availableMonitors, type Monitor } from "@tauri-apps/api/window";
 import { appConfigDir, homeDir } from "@tauri-apps/api/path";
@@ -46,6 +46,9 @@ import {
   type ShortcutDef,
 } from "./shortcuts";
 import HotkeyInput from "./HotkeyInput";
+// CodeMirror is ~100 KB gzipped and only the config.json view needs it; a
+// separate chunk keeps it out of the bundle every panel window parses.
+const JsonEditor = lazy(() => import("./JsonEditor"));
 import "./styles.css";
 
 function toConfig(valid: Record<string, unknown>): AppConfig {
@@ -838,11 +841,9 @@ export default function Settings() {
                 Open
               </button>
             </div>
-            <textarea
-              spellCheck={false}
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-            />
+            <Suspense fallback={<div className="json-editor" />}>
+              <JsonEditor value={text} onChange={setText} onSave={save} />
+            </Suspense>
           </>
         )}
 

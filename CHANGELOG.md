@@ -8,6 +8,8 @@
   on-screen outline frames where the window will land, and the footer shows
   its size
 - Native glass panels — Liquid Glass on macOS 26+, HUD vibrancy before that
+- config.json editor with JSON syntax highlighting, auto-indent, bracket
+  matching and ⌘S to apply (CodeMirror 6, loaded only when opened)
 - Copy-ready MCP setup (endpoint, `claude mcp add`, `mcpServers` JSON) in
   Settings → API & MCP
 

@@ -626,25 +626,20 @@ html.glass .kbd {
   font-weight: 600;
 }
 
-.settings textarea {
+/* config.json editor (CodeMirror — src/JsonEditor.tsx). The frame lives
+   here; token colors and internals are in the editor's own theme. */
+.json-editor {
   flex: 1;
-  width: 100%;
-  resize: none;
-  background: var(--input-bg);
-  color: var(--text);
+  min-height: 0;
   border: 1px solid var(--cell);
   border-radius: 8px;
-  padding: 10px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 12px;
-  line-height: 1.5;
-  outline: none;
+  overflow: hidden;
   user-select: text;
   -webkit-user-select: text;
   cursor: text;
 }
 
-.settings textarea:focus {
+.json-editor:focus-within {
   border-color: var(--sel);
 }
 
