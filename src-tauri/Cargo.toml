@@ -45,6 +45,11 @@ schemars = "1"
 axum = "0.8"
 rmcp = { version = "3", features = ["server", "transport-streamable-http-server"] }
 utoipa = "6"
+# Validates config.json against the schema derived from the config structs
+# (config::config_json_schema) — the same schema the TS side's Zod validator
+# is generated from. Default features off: no HTTP/file $ref resolution or
+# TLS stack; the schema is self-contained (inlined subschemas).
+jsonschema = { version = "0.63", default-features = false }
 tokio = { version = "1", features = ["net", "rt", "macros", "sync", "time"] }
 
 [dev-dependencies]

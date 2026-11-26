@@ -159,7 +159,38 @@ pub struct ShortcutsCfg {
 }
 
 /// Physical key codes that can hold a shortcut — the same set as
-/// SHORTCUT_KEYS / SHORTCUT_KEY_RE in src/shortcuts.ts.
+/// SHORTCUT_KEYS in src/shortcuts.ts. The schema's propertyNames pattern
+/// below must accept exactly these (pinned by a test).
+pub const SHORTCUT_KEY_CODES: [&str; 21] = [
+    "Backquote",
+    "Digit1",
+    "Digit2",
+    "Digit3",
+    "Digit4",
+    "Digit5",
+    "Digit6",
+    "Digit7",
+    "Digit8",
+    "Digit9",
+    "Digit0",
+    "Minus",
+    "Equal",
+    "BracketLeft",
+    "BracketRight",
+    "Backslash",
+    "Semicolon",
+    "Quote",
+    "Comma",
+    "Period",
+    "Slash",
+];
+
+/// Whether `k` is an assignable shortcut key code.
+pub fn is_assignable_key(k: &str) -> bool {
+    SHORTCUT_KEY_CODES.contains(&k)
+}
+
+/// Schema pattern for shortcut key codes (see SHORTCUT_KEY_CODES).
 pub const SHORTCUT_KEY_PATTERN: &str =
     "^(Digit[0-9]|Backquote|Minus|Equal|BracketLeft|BracketRight|Backslash|Semicolon|Quote|Comma|Period|Slash)$";
 
@@ -273,283 +304,66 @@ pub fn default_config_json() -> Value {
     })
 }
 
-// ---------- validation (port of configSchema.ts; fixtures pin parity) ----------
+// ---------- validation ----------
 
-/// Assignable keys — same set as SHORTCUT_KEYS in src/shortcuts.ts.
-pub fn is_assignable_key(k: &str) -> bool {
-    matches!(
-        k,
-        "Backquote"
-            | "Digit1"
-            | "Digit2"
-            | "Digit3"
-            | "Digit4"
-            | "Digit5"
-            | "Digit6"
-            | "Digit7"
-            | "Digit8"
-            | "Digit9"
-            | "Digit0"
-            | "Minus"
-            | "Equal"
-            | "BracketLeft"
-            | "BracketRight"
-            | "Backslash"
-            | "Semicolon"
-            | "Quote"
-            | "Comma"
-            | "Period"
-            | "Slash"
-    )
-}
+/// The generated schema, compiled once. It's derived from the structs above
+/// at build time, so failing to compile it is a programming error.
+static CONFIG_VALIDATOR: std::sync::LazyLock<jsonschema::Validator> =
+    std::sync::LazyLock::new(|| {
+        jsonschema::validator_for(&config_json_schema())
+            .expect("the generated config schema compiles")
+    });
 
-fn int_in(v: &Value, min: i64, max: i64) -> bool {
-    match v.as_i64() {
-        // Reject floats even when integral (yup strict + .integer() does).
-        Some(n) if v.is_i64() || v.is_u64() => n >= min && n <= max,
-        _ => false,
+/// "/shortcuts/keys/Digit1/selection" -> "shortcuts.keys.Digit1.selection"
+/// (root -> "config"), matching the TS side's error paths.
+fn dotted(pointer: &str) -> String {
+    let p = pointer.trim_start_matches('/').replace('/', ".");
+    if p.is_empty() {
+        "config".into()
+    } else {
+        p
     }
 }
 
-fn check_obj<'a>(
-    v: &'a Value,
-    expected: &[&str],
-    path: &str,
-    errs: &mut Vec<String>,
-) -> Option<&'a serde_json::Map<String, Value>> {
-    let Some(map) = v.as_object() else {
-        errs.push(format!("{path} must be an object"));
-        return None;
-    };
-    for k in map.keys() {
-        if !expected.contains(&k.as_str()) {
-            errs.push(format!("{path} has unknown key \"{k}\""));
-        }
-    }
-    for k in expected {
-        if !map.contains_key(*k) {
-            errs.push(format!("{path} is missing \"{k}\""));
-        }
-    }
-    Some(map)
-}
-
-fn px(v: Option<&Value>, path: &str, errs: &mut Vec<String>) {
-    match v {
-        Some(x) if int_in(x, 0, 300) => {}
-        _ => errs.push(format!("{path} must be an integer 0-300")),
-    }
-}
-
-/// Strict structural validation of a config.json value — the Rust twin of
-/// validateConfig() in src/configSchema.ts. Collects all errors (like yup's
-/// abortEarly: false). fixtures/validate-cases.json pins both to the same
-/// accept/reject decisions.
+/// Validate a config.json value: the generated JSON Schema (shape, types,
+/// ranges, no unknown keys, key-code pattern) plus the two cross-field rules
+/// a schema can't express — selections ordered start <= end, and fitting
+/// within the grid. The TS validateConfig (src/configSchema.ts) runs the same
+/// schema (via Zod) and the same two rules; fixtures/validate-cases.json pins
+/// both to identical accept/reject decisions. Collects every error.
 pub fn validate_config(v: &Value) -> Result<(), Vec<String>> {
-    let mut errs: Vec<String> = Vec::new();
-    let Some(root) = v.as_object() else {
-        return Err(vec!["config must be an object".into()]);
-    };
-    for k in root.keys() {
-        if !matches!(
-            k.as_str(),
-            "version" | "grid" | "keybindings" | "shortcuts" | "api" | "general"
-        ) {
-            errs.push(format!("config has unknown key \"{k}\""));
-        }
+    let mut errs: Vec<String> = CONFIG_VALIDATOR
+        .iter_errors(v)
+        .map(|e| format!("{}: {e}", dotted(&e.instance_path().to_string())))
+        .collect();
+    if errs.is_empty() {
+        check_selections(v, &mut errs);
     }
-    // `general` is deliberately NOT in the required list: configs written by
-    // 0.1.0 predate the section, and consumers default it — requiring it
-    // would reject (and reseed) those files on upgrade.
-    for k in ["version", "grid", "keybindings", "shortcuts", "api"] {
-        if !root.contains_key(k) {
-            errs.push(format!("config is missing \"{k}\""));
-        }
-    }
-    if let Some(ver) = root.get("version") {
-        if !int_in(ver, i64::MIN, i64::MAX) {
-            errs.push("version must be an integer".into());
-        }
-    }
-
-    // grid
-    if let Some(g) = root.get("grid") {
-        if let Some(m) = check_obj(
-            g,
-            &["rows", "cols", "windowGap", "screenMargins"],
-            "grid",
-            &mut errs,
-        ) {
-            for (k, lim) in [("rows", 12), ("cols", 12)] {
-                match m.get(k) {
-                    Some(x) if int_in(x, 1, lim) => {}
-                    _ => errs.push(format!("grid.{k} must be an integer 1-{lim}")),
-                }
-            }
-            if let Some(wg) = m.get("windowGap") {
-                if let Some(wm) = check_obj(wg, &["width", "height"], "grid.windowGap", &mut errs) {
-                    px(wm.get("width"), "grid.windowGap.width", &mut errs);
-                    px(wm.get("height"), "grid.windowGap.height", &mut errs);
-                }
-            }
-            if let Some(sm) = m.get("screenMargins") {
-                if let Some(em) = check_obj(
-                    sm,
-                    &["top", "right", "bottom", "left"],
-                    "grid.screenMargins",
-                    &mut errs,
-                ) {
-                    for k in ["top", "right", "bottom", "left"] {
-                        px(em.get(k), &format!("grid.screenMargins.{k}"), &mut errs);
-                    }
-                }
-            }
-        }
-    }
-
-    // keybindings
-    if let Some(kb) = root.get("keybindings") {
-        if let Some(m) = check_obj(kb, &["openPanel"], "keybindings", &mut errs) {
-            match m.get("openPanel") {
-                Some(Value::String(_)) => {}
-                _ => errs.push("keybindings.openPanel must be a string".into()),
-            }
-        }
-    }
-
-    // general — optional (see the required-keys comment); fully validated
-    // when present.
-    if let Some(gen) = root.get("general") {
-        if let Some(m) = check_obj(gen, &["autostart"], "general", &mut errs) {
-            match m.get("autostart") {
-                Some(Value::Bool(_)) => {}
-                _ => errs.push("general.autostart must be a boolean".into()),
-            }
-        }
-    }
-
-    // shortcuts
-    let mut grid_rc: Option<(i64, i64)> = None;
-    if let Some(g) = root.get("grid").and_then(Value::as_object) {
-        if let (Some(r), Some(c)) = (
-            g.get("rows").and_then(Value::as_i64),
-            g.get("cols").and_then(Value::as_i64),
-        ) {
-            grid_rc = Some((r, c));
-        }
-    }
-    if let Some(sc) = root.get("shortcuts") {
-        if let Some(m) = check_obj(sc, &["assignment", "keys"], "shortcuts", &mut errs) {
-            match m.get("assignment").and_then(Value::as_str) {
-                Some("pinned") | Some("relative") => {}
-                _ => errs.push("shortcuts.assignment must be \"pinned\" or \"relative\"".into()),
-            }
-            match m.get("keys") {
-                Some(Value::Object(keys)) => {
-                    for (k, def) in keys {
-                        if !is_assignable_key(k) {
-                            errs.push(format!("shortcuts.keys: \"{k}\" is not an assignable key"));
-                            continue;
-                        }
-                        let Some(dm) = check_obj(
-                            def,
-                            &["monitor", "selection"],
-                            &format!("shortcuts.keys.{k}"),
-                            &mut errs,
-                        ) else {
-                            continue;
-                        };
-                        match dm.get("monitor") {
-                            Some(Value::Null) => {}
-                            Some(mr) => {
-                                if let Some(mm) = check_obj(
-                                    mr,
-                                    &["name", "index"],
-                                    &format!("shortcuts.keys.{k}.monitor"),
-                                    &mut errs,
-                                ) {
-                                    match mm.get("name") {
-                                        Some(Value::String(_)) | Some(Value::Null) => {}
-                                        _ => errs.push(format!(
-                                            "shortcuts.keys.{k}.monitor.name must be a string or null"
-                                        )),
-                                    }
-                                    if !int_in(mm.get("index").unwrap_or(&Value::Null), 0, i64::MAX)
-                                    {
-                                        errs.push(format!(
-                                            "shortcuts.keys.{k}.monitor.index must be an integer >= 0"
-                                        ));
-                                    }
-                                }
-                            }
-                            _ => errs.push(format!(
-                                "shortcuts.keys.{k}.monitor must be an object or null"
-                            )),
-                        }
-                        let Some(sel) = check_obj(
-                            dm.get("selection").unwrap_or(&Value::Null),
-                            &["startRow", "endRow", "startCol", "endCol"],
-                            &format!("shortcuts.keys.{k}.selection"),
-                            &mut errs,
-                        ) else {
-                            continue;
-                        };
-                        let get = |f: &str| sel.get(f).and_then(Value::as_i64);
-                        let (sr, er, sc_, ec) = (
-                            get("startRow"),
-                            get("endRow"),
-                            get("startCol"),
-                            get("endCol"),
-                        );
-                        if let (Some(sr), Some(er), Some(sc_), Some(ec)) = (sr, er, sc_, ec) {
-                            if sr < 0 || er < 0 || sc_ < 0 || ec < 0 {
-                                errs.push(format!(
-                                    "shortcuts.keys.{k}.selection fields must be integers >= 0"
-                                ));
-                            }
-                            if sr > er || sc_ > ec {
-                                errs.push(format!(
-                                    "shortcuts.keys.{k}.selection start must be <= end"
-                                ));
-                            }
-                            if let Some((rows, cols)) = grid_rc {
-                                if er >= rows || ec >= cols {
-                                    errs.push(format!(
-                                        "shortcuts.keys.{k}.selection must fit within grid rows/cols"
-                                    ));
-                                }
-                            }
-                        } else {
-                            errs.push(format!(
-                                "shortcuts.keys.{k}.selection fields must be integers >= 0"
-                            ));
-                        }
-                    }
-                }
-                Some(_) => errs.push("shortcuts.keys must be an object".into()),
-                None => errs.push("shortcuts is missing \"keys\"".into()),
-            }
-        }
-    }
-
-    // api
-    if let Some(a) = root.get("api") {
-        if let Some(m) = check_obj(a, &["port", "enabled"], "api", &mut errs) {
-            match m.get("port") {
-                Some(p) if int_in(p, 1024, 65535) => {}
-                _ => errs.push("api.port must be an integer 1024-65535".into()),
-            }
-            match m.get("enabled") {
-                Some(Value::Bool(_)) => {}
-                _ => errs.push("api.enabled must be a boolean".into()),
-            }
-        }
-    }
-
     if errs.is_empty() {
         Ok(())
     } else {
         Err(errs)
+    }
+}
+
+/// The cross-field rules (run on a schema-valid config).
+fn check_selections(v: &Value, errs: &mut Vec<String>) {
+    let rows = v["grid"]["rows"].as_i64().unwrap_or(i64::MAX);
+    let cols = v["grid"]["cols"].as_i64().unwrap_or(i64::MAX);
+    let Some(keys) = v["shortcuts"]["keys"].as_object() else {
+        return;
+    };
+    for (k, def) in keys {
+        let Ok(sel) = serde_json::from_value::<Selection>(def["selection"].clone()) else {
+            continue;
+        };
+        let path = format!("shortcuts.keys.{k}.selection");
+        if sel.start_row > sel.end_row || sel.start_col > sel.end_col {
+            errs.push(format!("{path}: start must be <= end"));
+        }
+        if sel.end_row >= rows || sel.end_col >= cols {
+            errs.push(format!("{path}: must fit within the {rows}×{cols} grid"));
+        }
     }
 }
 
@@ -904,6 +718,37 @@ mod tests {
                 result.err()
             );
         }
+    }
+
+    #[test]
+    fn shortcut_key_pattern_accepts_exactly_the_key_codes() {
+        let with_key = |k: &str| {
+            let mut c = default_config_json();
+            c["shortcuts"]["keys"][k] = json!({
+                "monitor": null,
+                "selection": { "startRow": 0, "endRow": 0, "startCol": 0, "endCol": 0 }
+            });
+            validate_config(&c)
+        };
+        for k in SHORTCUT_KEY_CODES {
+            assert!(with_key(k).is_ok(), "{k} should be assignable");
+        }
+        for k in ["KeyA", "Digit10", "digit1", "Space", "Enter", ""] {
+            assert!(with_key(k).is_err(), "{k:?} should be rejected");
+        }
+    }
+
+    #[test]
+    fn validation_errors_name_the_offending_path() {
+        let mut c = default_config_json();
+        c["grid"]["rows"] = json!(13);
+        c["api"]["extra"] = json!(true);
+        let errs = validate_config(&c).unwrap_err();
+        assert!(
+            errs.iter().any(|e| e.starts_with("grid.rows: ")),
+            "{errs:?}"
+        );
+        assert!(errs.iter().any(|e| e.starts_with("api: ")), "{errs:?}");
     }
 
     #[test]
