@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { EditorState } from "@codemirror/state";
 import { json } from "@codemirror/lang-json";
-import { configDiagnostics } from "./configEditorSchema";
+import { CompletionContext } from "@codemirror/autocomplete";
+import { configCompletions, configDiagnostics } from "./configEditorSchema";
 import { DEFAULT_CONFIG } from "./store";
 
 const stateOf = (value: unknown) =>
@@ -59,5 +60,45 @@ describe("config editor diagnostics", () => {
     });
     expect(m.map((x) => x.message)).toEqual(["start must be <= end"]);
     expect(m[0].text.startsWith("{")).toBe(true);
+  });
+});
+
+describe("config editor completions", () => {
+  // `|` marks the cursor.
+  const complete = (docWithCursor: string, explicit = true) => {
+    const pos = docWithCursor.indexOf("|");
+    const doc = docWithCursor.replace("|", "");
+    const state = EditorState.create({ doc, extensions: [json()] });
+    const res = configCompletions(new CompletionContext(state, pos, explicit));
+    return res?.options.map((o) => o.displayLabel ?? o.label) ?? [];
+  };
+
+  it("offers the missing keys of the object at the cursor", () => {
+    const opts = complete('{"grid": {"rows": 6, "|"}}');
+    expect(opts).toContain("cols");
+    expect(opts).toContain("windowGap");
+    expect(opts).not.toContain("rows");
+  });
+
+  it("offers top-level sections at the root", () => {
+    expect(complete('{"version": 1, |}')).toEqual(
+      expect.arrayContaining(["grid", "keybindings", "shortcuts", "api", "general"]),
+    );
+  });
+
+  it("offers allowed values after a colon", () => {
+    expect(complete('{"shortcuts": {"assignment": |}}')).toEqual(['"pinned"', '"relative"']);
+    expect(complete('{"api": {"enabled": |}}')).toEqual(["true", "false"]);
+  });
+
+  it("offers free assignable key codes under shortcuts.keys", () => {
+    const opts = complete('{"shortcuts": {"keys": {"Digit1": {}, "|"}}}');
+    expect(opts).toContain("Digit2");
+    expect(opts).toContain("Slash");
+    expect(opts).not.toContain("Digit1");
+  });
+
+  it("stays quiet in plain numbers", () => {
+    expect(complete('{"grid": {"rows": |}}')).toEqual([]);
   });
 });

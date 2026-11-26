@@ -2,7 +2,7 @@
 // CodeMirror 6 setup — JSON highlighting, auto-indent on Enter, Tab to
 // indent, bracket matching/auto-close, line numbers, undo history — plus
 // schema awareness from src/configEditorSchema.ts (underlines from the same
-// validation Apply runs). No search.
+// validation Apply runs, autocomplete from the generated schema). No search.
 import { useEffect, useRef } from "react";
 import { EditorState } from "@codemirror/state";
 import {
@@ -21,11 +21,16 @@ import {
   indentUnit,
   syntaxHighlighting,
 } from "@codemirror/language";
-import { closeBrackets, closeBracketsKeymap } from "@codemirror/autocomplete";
+import {
+  autocompletion,
+  closeBrackets,
+  closeBracketsKeymap,
+  completionKeymap,
+} from "@codemirror/autocomplete";
 import { json } from "@codemirror/lang-json";
 import { tags as t } from "@lezer/highlight";
 import { lintGutter } from "@codemirror/lint";
-import { configLinter } from "./configEditorSchema";
+import { configCompletions, configLinter } from "./configEditorSchema";
 
 // Token colors tuned for the app's dark palette (styles.css :root).
 const jsonHighlight = HighlightStyle.define([
@@ -77,6 +82,18 @@ const theme = EditorView.theme(
       borderRadius: "6px",
     },
     ".cm-diagnostic-error": { borderLeftColor: "#ff6b6b" },
+    ".cm-tooltip-autocomplete > ul > li": { padding: "2px 8px" },
+    ".cm-tooltip-autocomplete > ul > li[aria-selected]": {
+      backgroundColor: "var(--sel)",
+      color: "#fff",
+    },
+    ".cm-completionInfo": {
+      backgroundColor: "#24242c",
+      border: "1px solid var(--cell-hover)",
+      borderRadius: "6px",
+      maxWidth: "280px",
+      padding: "6px 8px",
+    },
     ".cm-gutter-lint": { width: "12px" },
   },
   { dark: true },
@@ -121,6 +138,7 @@ export default function JsonEditor({
           syntaxHighlighting(jsonHighlight),
           configLinter,
           lintGutter(),
+          autocompletion({ override: [configCompletions], icons: false }),
           theme,
           keymap.of([
             {
@@ -132,6 +150,7 @@ export default function JsonEditor({
               },
             },
             ...closeBracketsKeymap,
+            ...completionKeymap,
             ...defaultKeymap,
             ...historyKeymap,
             indentWithTab,
