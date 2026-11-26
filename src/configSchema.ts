@@ -31,6 +31,8 @@ export interface ConfigIssue {
   path: (string | number)[];
   /** Unknown keys reported at `path` (an object), when that's the problem. */
   keys?: string[];
+  /** The key at the end of `path` itself is invalid (e.g. not an assignable key code). */
+  badKey?: boolean;
   message: string;
 }
 
@@ -73,6 +75,7 @@ export function configIssues(value: unknown): ConfigIssue[] {
     return r.error.issues.map((i) => ({
       path: i.path.map((p) => (typeof p === "symbol" ? String(p) : p)),
       keys: i.code === "unrecognized_keys" ? i.keys : undefined,
+      badKey: i.code === "invalid_key" || undefined,
       message: i.message,
     }));
   }

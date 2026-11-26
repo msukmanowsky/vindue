@@ -1,8 +1,8 @@
 // config.json editor for the Settings window: a deliberately minimal
 // CodeMirror 6 setup — JSON highlighting, auto-indent on Enter, Tab to
-// indent, bracket matching/auto-close, line numbers, undo history. No
-// autocompletion, linting or search: validation stays with the shared
-// schema on Apply, like before.
+// indent, bracket matching/auto-close, line numbers, undo history — plus
+// schema awareness from src/configEditorSchema.ts (underlines from the same
+// validation Apply runs). No search.
 import { useEffect, useRef } from "react";
 import { EditorState } from "@codemirror/state";
 import {
@@ -24,6 +24,8 @@ import {
 import { closeBrackets, closeBracketsKeymap } from "@codemirror/autocomplete";
 import { json } from "@codemirror/lang-json";
 import { tags as t } from "@lezer/highlight";
+import { lintGutter } from "@codemirror/lint";
+import { configLinter } from "./configEditorSchema";
 
 // Token colors tuned for the app's dark palette (styles.css :root).
 const jsonHighlight = HighlightStyle.define([
@@ -63,6 +65,19 @@ const theme = EditorView.theme(
       outline: "1px solid rgba(255, 255, 255, 0.25)",
     },
     "&.cm-focused": { outline: "none" },
+    ".cm-lintRange-error": {
+      backgroundImage: "none",
+      textDecoration: "underline wavy #ff6b6b",
+      textUnderlineOffset: "3px",
+    },
+    ".cm-tooltip": {
+      backgroundColor: "#24242c",
+      color: "var(--text)",
+      border: "1px solid var(--cell-hover)",
+      borderRadius: "6px",
+    },
+    ".cm-diagnostic-error": { borderLeftColor: "#ff6b6b" },
+    ".cm-gutter-lint": { width: "12px" },
   },
   { dark: true },
 );
@@ -104,6 +119,8 @@ export default function JsonEditor({
           EditorState.tabSize.of(2),
           json(),
           syntaxHighlighting(jsonHighlight),
+          configLinter,
+          lintGutter(),
           theme,
           keymap.of([
             {
