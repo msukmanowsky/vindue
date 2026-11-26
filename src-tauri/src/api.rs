@@ -58,6 +58,10 @@ struct ApiInner {
     task: Option<tauri::async_runtime::JoinHandle<()>>,
     bound_port: Option<u16>,
     cfg: Option<ApiCfg>,
+    /// Bumped on every swap. `start` binds outside the lock, so a newer
+    /// swap can land mid-bind; the older start sees a stale generation and
+    /// drops its listener instead of installing a second, untracked server.
+    generation: u64,
 }
 
 /// Start/stop/rebind the loopback server to match `cfg`. The swap runs after
@@ -68,7 +72,7 @@ pub fn apply_server_config(app: &tauri::AppHandle, cfg: Option<ApiCfg>) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(std::time::Duration::from_millis(200)).await;
-        {
+        let generation = {
             let state = app.state::<ApiServerState>();
             let mut inner = state.inner.lock().unwrap();
             if inner.cfg == cfg {
@@ -79,16 +83,18 @@ pub fn apply_server_config(app: &tauri::AppHandle, cfg: Option<ApiCfg>) {
             }
             inner.bound_port = None;
             inner.cfg = cfg;
-        }
+            inner.generation += 1;
+            inner.generation
+        };
         if let Some(c) = cfg {
             if c.enabled {
-                start(&app, c.port).await;
+                start(&app, c.port, generation).await;
             }
         }
     });
 }
 
-async fn start(app: &tauri::AppHandle, preferred: u16) {
+async fn start(app: &tauri::AppHandle, preferred: u16, generation: u64) {
     let mut picked: Option<(tokio::net::TcpListener, u16)> = None;
     for port in preferred..=preferred.saturating_add(10) {
         if let Ok(l) = tokio::net::TcpListener::bind(("127.0.0.1", port)).await {
@@ -100,14 +106,19 @@ async fn start(app: &tauri::AppHandle, preferred: u16) {
         log::error!("API: could not bind 127.0.0.1:{preferred} (tried 10 successors)");
         return;
     };
+    let state = app.state::<ApiServerState>();
+    let mut inner = state.inner.lock().unwrap();
+    if inner.generation != generation {
+        // Superseded while binding: dropping the listener frees the port.
+        log::info!("API: start for port {bound} superseded by a newer config");
+        return;
+    }
     let router = router(app.clone());
     let task = tauri::async_runtime::spawn(async move {
         if let Err(e) = axum::serve(listener, router).await {
             log::error!("API server stopped: {e}");
         }
     });
-    let state = app.state::<ApiServerState>();
-    let mut inner = state.inner.lock().unwrap();
     inner.task = Some(task);
     inner.bound_port = Some(bound);
     log::info!("API listening on http://127.0.0.1:{bound} (REST /api/v1, MCP /mcp)");
