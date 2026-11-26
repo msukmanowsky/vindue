@@ -444,6 +444,35 @@ pub fn activate_app() {
     NSApplication::sharedApplication(mtm).activateIgnoringOtherApps(true);
 }
 
+/// Native glass behind a (transparent) panel window: Liquid Glass on
+/// macOS 26+, falling back to the classic dark HUD vibrancy material on
+/// older systems. Corner radius matches the panel's CSS border-radius.
+/// Failures are logged; the panel's CSS keeps a translucent fill, so it
+/// stays legible either way. Main thread only (AppKit view surgery).
+pub fn apply_glass(window: &tauri::WebviewWindow) {
+    use window_vibrancy::{
+        apply_liquid_glass, apply_vibrancy, LiquidGlassOptions, NSGlassEffectViewStyle,
+        NSVisualEffectMaterial, NSVisualEffectState,
+    };
+    const RADIUS: f64 = 14.0;
+    // A faint dark tint keeps the light UI text readable over bright
+    // wallpapers without hiding the glass.
+    let glass = LiquidGlassOptions::new(NSGlassEffectViewStyle::Regular)
+        .radius(RADIUS)
+        .tint_color((18, 18, 24, 110));
+    if let Err(e) = apply_liquid_glass(window, glass) {
+        log::info!("liquid glass unavailable ({e}); using HUD vibrancy");
+        if let Err(e) = apply_vibrancy(
+            window,
+            NSVisualEffectMaterial::HudWindow,
+            Some(NSVisualEffectState::Active),
+            Some(RADIUS),
+        ) {
+            log::warn!("panel vibrancy failed: {e}");
+        }
+    }
+}
+
 /// Make the window's WKWebView the first responder so it receives key
 /// events. Neither window-key alone nor wry's container view (the
 /// contentView, class WryWebViewParent) routes keys to web content — the

@@ -40,6 +40,12 @@ function Kbd({ children }: { children: React.ReactNode }) {
 }
 
 function App() {
+  // Panel windows are transparent with native glass behind them: drop the
+  // opaque page background (settings and strips keep theirs).
+  useEffect(() => {
+    document.documentElement.classList.add("glass");
+  }, []);
+
   const [config, setConfig] = useState<AppConfig | null>(null);
   const [target, setTarget] = useState<Target | null>(null);
   const [iconUrls, setIconUrls] = useState<Map<number, string>>(new Map());

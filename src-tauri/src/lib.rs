@@ -479,7 +479,7 @@ fn ensure_panel(app: &tauri::AppHandle, label: &str) -> tauri::Result<tauri::Web
     if let Some(w) = app.get_webview_window(label) {
         return Ok(w);
     }
-    WebviewWindowBuilder::new(app, label, WebviewUrl::App("index.html".into()))
+    let panel = WebviewWindowBuilder::new(app, label, WebviewUrl::App("index.html".into()))
         .title("Vindue")
         .inner_size(340.0, 408.0)
         .visible(false)
@@ -489,7 +489,18 @@ fn ensure_panel(app: &tauri::AppHandle, label: &str) -> tauri::Result<tauri::Web
         .center()
         .shadow(true)
         .accept_first_mouse(true)
-        .build()
+        // Glass: a transparent window + webview lets the native material
+        // (ax::apply_glass) show through. Forced dark so the material and
+        // the light UI text agree regardless of the system appearance.
+        .transparent(true)
+        .theme(Some(tauri::Theme::Dark))
+        .build()?;
+    #[cfg(target_os = "macos")]
+    {
+        let p = panel.clone();
+        let _ = app.run_on_main_thread(move || ax::apply_glass(&p));
+    }
+    Ok(panel)
 }
 
 fn ensure_strip(app: &tauri::AppHandle, label: &str) -> tauri::Result<tauri::WebviewWindow> {

@@ -61,6 +61,10 @@ core-graphics = "0.25"
 # "Monitor #<CGDirectDisplayID>".
 objc2 = "0.6"
 objc2-foundation = { version = "0.3", features = ["NSString", "NSDictionary", "NSValue", "NSThread", "NSGeometry", "NSData"] }
+# Already in the tree via tauri (same 0.8 line) — no compile cost. Used only
+# by ax::apply_glass: Liquid Glass (NSGlassEffectView, macOS 26+) behind the
+# panel, with NSVisualEffectView HUD vibrancy as the pre-26 fallback.
+window-vibrancy = "0.8"
 objc2-app-kit = { version = "0.3", features = ["NSScreen", "NSRunningApplication", "NSImage", "NSBitmapImageRep", "NSImageRep", "NSGraphicsContext", "NSGraphics", "NSApplication", "NSWindow", "NSView", "NSResponder", "NSWorkspace"] }
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

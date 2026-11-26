@@ -35,6 +35,26 @@ body {
   font-size: 13px;
 }
 
+/* Panel windows: transparent page over native glass (ax::apply_glass).
+   Cells become translucent so the material reads through the grid; the
+   selection stays solid so it pops. */
+html.glass,
+html.glass body {
+  background: transparent;
+}
+
+html.glass .panel {
+  --cell: rgba(255, 255, 255, 0.075);
+  --cell-hover: rgba(255, 255, 255, 0.16);
+  border-radius: 14px;
+  /* Hairline edge, like system HUDs. */
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+
+html.glass .kbd {
+  background: rgba(255, 255, 255, 0.14);
+}
+
 .hint {
   color: var(--text-dim);
   font-size: 11px;
