@@ -472,12 +472,35 @@ export default function Settings() {
     setSection(id);
   };
 
+  /**
+   * Show the committed (validated, possibly rescaled) config — unless the
+   * form moved on while the commit was in flight. Then the newer edits stay
+   * put; their own pending autosave commits them next.
+   */
+  const adoptSaved = (valid: Record<string, unknown>, sentCanon: string | null) => {
+    const cur = formRef.current;
+    if (
+      sentCanon != null &&
+      cur &&
+      canonical({ version: versionRef.current, ...cur }) !== sentCanon
+    ) {
+      return;
+    }
+    setForm(toConfig(valid));
+    setText(JSON.stringify(valid, null, 2));
+  };
+
   const save = async () => {
     setStatus(null);
     let value: unknown;
+    // The exact form content this save sends: if the user keeps editing
+    // while the commit round-trips, their newer form must not be replaced
+    // by this (older) snapshot when it lands.
+    let sentCanon: string | null = null;
     if (view === "form") {
       if (!form) return;
       value = { version, ...form };
+      sentCanon = canonical(value);
     } else {
       try {
         value = JSON.parse(text);
@@ -537,8 +560,7 @@ export default function Settings() {
       savedCanonRef.current = canonical(valid);
       diskGridRef.current = valid.grid as { rows: number; cols: number };
       setConflict(false);
-      setForm(toConfig(valid));
-      setText(JSON.stringify(valid, null, 2));
+      adoptSaved(valid, sentCanon);
       setErrors([
         String(err),
         "All other settings were saved; the previous hotkey remains active.",
@@ -548,8 +570,7 @@ export default function Settings() {
     savedCanonRef.current = canonical(valid);
     diskGridRef.current = valid.grid as { rows: number; cols: number };
     setConflict(false);
-    setForm(toConfig(valid));
-    setText(JSON.stringify(valid, null, 2));
+    adoptSaved(valid, sentCanon);
     setSavedHotkey((valid.keybindings as { openPanel: string }).openPanel);
     flashStatus(view === "json" ? "Applied" : "Saved");
   };
